@@ -145,7 +145,7 @@ export async function POST(request: Request) {
       email: email.trim(),
       firstName,
       lastName,
-      userId: uid,
+      userId: syncResult.id,
     });
   }
 

@@ -7,6 +7,7 @@ import {
   getDonationById,
   getDonationCampaignById,
   getEventById,
+  listEventRegistrationEmailRecipients,
   getPrayerRequestById,
   getSongById,
   getSermonById,
@@ -69,7 +70,7 @@ async function listEligibleChurchEmailRecipients(input: {
     const normalizedEmail = email.toLowerCase();
     if (!recipients.has(normalizedEmail)) {
       recipients.set(normalizedEmail, {
-        id: row.clerkId ?? row.id,
+        id: row.id,
         email,
         userName: `${row.firstName} ${row.lastName}`.trim() || "Friend",
       });
@@ -408,6 +409,7 @@ export async function triggerEventRegistrationEmails(input: {
     const event = await getEventById(input.eventId);
     if (!event) return;
 
+    const registrant = await getAppUserByClerkId(input.userId);
     await EmailService.sendEventRegistration({
       to: input.userEmail,
       userName: input.userName,
@@ -416,7 +418,8 @@ export async function triggerEventRegistrationEmails(input: {
       eventTime: event.eventTime,
       location: event.location,
       eventId: event.id,
-      userId: input.userId,
+      userId: registrant?.id ?? input.userId,
+      idempotencyKey: `event-registration:${event.id}:${registrant?.id ?? input.userId}`,
     });
 
     await EmailService.notifyAdmin({
@@ -480,10 +483,54 @@ export async function triggerEventAnnouncementEmails(
           description: event.description,
           eventId: event.id,
           userId: user.id,
+          idempotencyKey: `event-announcement:${event.id}:${user.id}`,
         })
     );
   } catch (error) {
     console.error("[email] event announcement trigger failed:", error);
+  }
+}
+
+export async function triggerEventDetailsUpdatedEmails(
+  eventId: string
+): Promise<void> {
+  try {
+    const event = await getEventById(eventId);
+    if (!event || event.status !== "published") return;
+
+    const registrants = await listEventRegistrationEmailRecipients(eventId);
+    if (registrants.length === 0) return;
+
+    const fingerprint = [
+      event.title,
+      event.eventDate,
+      event.eventTime,
+      event.location,
+    ].join("|");
+
+    await sendEmailBatch(
+      registrants.map((row) => ({
+        id: row.userId,
+        email: row.email,
+        userName: row.userName,
+      })),
+      (user) =>
+        EmailService.sendEventAnnouncement({
+          to: user.email,
+          userName: user.userName,
+          eventTitle: event.title,
+          eventDate: formatEventDate(event.eventDate),
+          eventTime: event.eventTime,
+          location: event.location,
+          description: event.description,
+          eventId: event.id,
+          userId: user.id,
+          isUpdate: true,
+          idempotencyKey: `event-update:${event.id}:${user.id}:${fingerprint}`,
+        })
+    );
+  } catch (error) {
+    console.error("[email] event update trigger failed:", error);
   }
 }
 

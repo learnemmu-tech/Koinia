@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { RequireAdmin } from "@/components/auth/require-admin";
 import { RequireOrganizationAdmin } from "@/components/auth/require-organization-admin";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { CustomDomainPanel } from "@/components/admin/custom-domain-panel";
 import { DonationSettingsPanel } from "@/components/admin/donation-settings-panel";
 import { ChurchMembersPanel } from "@/components/church/church-members-panel";
 import { ChurchJoinUrlCard } from "@/components/church/church-join-url-card";
@@ -301,6 +302,7 @@ function ChurchSettingsContent() {
     if (tab === "members" && isIndependent) return tab;
     if (tab === "join-url" && isIndependent) return tab;
     if (tab === "donations") return tab;
+    if (tab === "domain") return tab;
     if (tab === "website") return tab;
     return "general";
   }, [searchParams, isIndependent]);
@@ -328,6 +330,7 @@ function ChurchSettingsContent() {
             <TabsTrigger value="join-url">{t("joinUrl")}</TabsTrigger>
           : null}
           <TabsTrigger value="donations">{t("donationSettings")}</TabsTrigger>
+          <TabsTrigger value="domain">Custom domain</TabsTrigger>
           <TabsTrigger value="website">Website</TabsTrigger>
           {isIndependent ?
             <TabsTrigger value="members">{tNav("members")}</TabsTrigger>
@@ -367,6 +370,10 @@ function ChurchSettingsContent() {
 
         <TabsContent value="donations">
           <DonationSettingsPanel />
+        </TabsContent>
+
+        <TabsContent value="domain">
+          <CustomDomainPanel />
         </TabsContent>
 
         <TabsContent value="website">

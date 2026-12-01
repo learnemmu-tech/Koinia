@@ -28,7 +28,10 @@ import {
   periodEndFromPlan,
 } from "@/lib/subscription/billing-eligibility";
 import { recordPaidRazorpayInvoices } from "@/lib/subscription/billing-receipts";
-import { notifySubscriptionPayments } from "@/lib/subscription/subscription-payment-notice";
+import {
+  notifySubscriptionCancelled,
+  notifySubscriptionPayments,
+} from "@/lib/subscription/subscription-payment-notice";
 import { hasActivePaidEntitlement } from "@/lib/subscription/trial";
 import {
   evaluateCheckoutClaim,
@@ -819,6 +822,24 @@ export async function applyRazorpaySubscriptionEvent(
         nextBillingDate: currentEnd ?? row.currentPeriodEnd,
         initialActivation: !alreadyPaid,
       });
+    }
+  }
+
+  if (
+    eventType === "subscription.cancelled" ||
+    eventType === "subscription.completed" ||
+    localStatus === "canceled"
+  ) {
+    try {
+      await notifySubscriptionCancelled({
+        organizationId: row.organizationId,
+        planId,
+        razorpaySubscriptionId: effective.id,
+        accessEndsOn: currentEnd ?? row.currentPeriodEnd,
+        eventKey: eventType || localStatus,
+      });
+    } catch {
+      console.error("[subscription] cancellation email failed");
     }
   }
 

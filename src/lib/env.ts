@@ -35,6 +35,20 @@ export const env = createEnv({
     RESEND_API_KEY: z.string().min(1).optional(),
     RESEND_FROM_EMAIL: z.string().min(1).optional(),
     RESEND_REPLY_TO: z.string().min(1).optional(),
+    RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
+    RESEND_FROM_BILLING: z.string().min(1).optional(),
+    RESEND_FROM_SECURITY: z.string().min(1).optional(),
+    RESEND_FROM_SUPPORT: z.string().min(1).optional(),
+    RESEND_FROM_CONTACT: z.string().min(1).optional(),
+    RESEND_FROM_PRIVACY: z.string().min(1).optional(),
+    RESEND_FROM_ADMIN: z.string().min(1).optional(),
+    EMAIL_SENDING_DOMAIN: z.string().min(1).optional(),
+    EMAIL_BRAND_NAME: z.string().min(1).optional(),
+
+    /** Server-only Vercel API token for customer custom domains. */
+    VERCEL_TOKEN: z.string().min(1).optional(),
+    VERCEL_PROJECT_ID: z.string().min(1).optional(),
+    VERCEL_TEAM_ID: z.string().min(1).optional(),
 
     AWS_REGION: z.string().min(1),
     AWS_S3_BUCKET: z.string().min(1),

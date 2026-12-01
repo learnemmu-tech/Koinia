@@ -3,9 +3,22 @@ import "server-only";
 import type { ReactElement } from "react";
 import { render } from "@react-email/render";
 
-import { emailConfig, isEmailConfigured } from "./config";
+import { emailConfig, isEmailConfigured, resolveIdentity } from "./config";
 import { getResendClient } from "./client";
+import {
+  findEmailByIdempotencyKey,
+  insertEmailLog,
+  markEmailFailed,
+  markEmailSubmitted,
+} from "./email-log";
+import {
+  DEFAULT_EMAIL_IDENTITY,
+  identityForTemplate,
+  resendSenderPayload,
+  type EmailIdentityKey,
+} from "./identities";
 import type { SendEmailResult } from "./types";
+import { sanitizeEmailRecipients } from "./validate-recipient";
 
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 750;
@@ -21,7 +34,6 @@ function isTransientError(message: string): boolean {
   );
 }
 
-/** Turn Resend API errors into actionable messages for operators. */
 function formatResendError(error: {
   message?: string;
   statusCode?: number | null;
@@ -32,22 +44,14 @@ function formatResendError(error: {
     error.statusCode === 403 &&
     message.includes("only send testing emails to your own email address")
   ) {
-    const accountEmail = message.match(
-      /\(([^)]+@[^)]+)\)/
-    )?.[1];
-
-    return accountEmail ?
-        `Resend sandbox (${emailConfig.from}): can only deliver to ${accountEmail}. ` +
-          "Verify a domain at resend.com/domains and set RESEND_FROM_EMAIL to that domain, " +
-          "or use the API key for the recipient's Resend account while testing."
-      : `Resend sandbox (${emailConfig.from}): ${message}`;
+    return "Resend sandbox can only deliver to the account owner until the sending domain is verified.";
   }
 
   if (error.statusCode === 422) {
-    return `Resend rejected the message (422): ${message}. Check RESEND_FROM_EMAIL format.`;
+    return `Resend rejected the message (422). Check the sender identity for ${emailConfig.sendingDomain}.`;
   }
 
-  return message;
+  return message.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]");
 }
 
 function getReactTemplateLabel(element: ReactElement): string {
@@ -70,7 +74,32 @@ export async function sendEmail(input: {
   subject: string;
   react: ReactElement;
   replyTo?: string;
+  identity?: EmailIdentityKey;
+  templateId?: string;
+  userId?: string;
+  organizationId?: string;
+  churchId?: string;
+  idempotencyKey?: string;
 }): Promise<SendEmailResult> {
+  const parsed = sanitizeEmailRecipients(input.to);
+  if (parsed.error) {
+    return { success: false, error: parsed.error };
+  }
+
+  if (input.idempotencyKey) {
+    const existing = await findEmailByIdempotencyKey(input.idempotencyKey);
+    if (existing?.status === "submitted" || existing?.status === "delivered") {
+      return {
+        success: true,
+        id: existing.providerMessageId ?? existing.id,
+        status: existing.status === "delivered" ? "delivered" : "submitted",
+      };
+    }
+    if (existing?.status === "queued") {
+      return { success: false, error: "Email send already in progress" };
+    }
+  }
+
   if (!isEmailConfigured()) {
     console.warn("[email] RESEND_API_KEY is not configured — skipping send.");
     return { success: false, error: "Email service not configured" };
@@ -81,18 +110,45 @@ export async function sendEmail(input: {
     return { success: false, error: "Email client unavailable" };
   }
 
-  const recipients = Array.isArray(input.to) ? input.to : [input.to];
-  const validRecipients = recipients
-    .map((email) => email.trim())
-    .filter((email) => email.length > 0);
+  const identityKey =
+    input.identity ?? identityForTemplate(input.templateId) ?? DEFAULT_EMAIL_IDENTITY;
+  const identity = resolveIdentity(identityKey);
+  const sender = resendSenderPayload(identity);
+  const from = sender.from;
+  const replyTo = input.replyTo ?? sender.replyTo ?? emailConfig.replyTo;
+  const template = input.templateId ?? getReactTemplateLabel(input.react);
+  const recipient = parsed.recipients[0];
 
-  if (validRecipients.length === 0) {
-    return { success: false, error: "No valid recipients" };
+  let logId: string | undefined;
+  try {
+    const log = await insertEmailLog({
+      recipient,
+      sender: from,
+      subject: input.subject,
+      templateId: template,
+      identityKey,
+      userId: input.userId,
+      organizationId: input.organizationId,
+      churchId: input.churchId,
+      idempotencyKey: input.idempotencyKey,
+      status: "queued",
+    });
+    logId = log?.id;
+  } catch (error) {
+    if (input.idempotencyKey) {
+      const existing = await findEmailByIdempotencyKey(input.idempotencyKey);
+      if (existing?.providerMessageId) {
+        return {
+          success: true,
+          id: existing.providerMessageId,
+          status: "submitted",
+        };
+      }
+    }
+    console.error("[email] failed to persist email log", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
   }
-
-  const from = emailConfig.from;
-  const replyTo = input.replyTo ?? emailConfig.replyTo;
-  const template = getReactTemplateLabel(input.react);
 
   let lastError = "Unknown email error";
 
@@ -103,19 +159,16 @@ export async function sendEmail(input: {
 
       console.info("[email] Resend send attempt", {
         attempt,
-        from,
-        replyTo,
-        to: validRecipients,
-        subject: input.subject,
+        identity: identityKey,
+        template,
+        recipientCount: parsed.recipients.length,
         htmlLength: html.length,
         textLength: text.length,
-        template,
-        transport: "react-email → html + text",
       });
 
       const { data, error } = await client.emails.send({
         from,
-        to: validRecipients,
+        to: parsed.recipients,
         subject: input.subject,
         html,
         text,
@@ -128,21 +181,30 @@ export async function sendEmail(input: {
           await sleep(RETRY_DELAY_MS * attempt);
           continue;
         }
-        console.error("[email] Resend error:", error);
-        return { success: false, error: lastError };
+        console.error("[email] Resend submission failed", {
+          identity: identityKey,
+          template,
+        });
+        if (logId) await markEmailFailed(logId, lastError);
+        return { success: false, error: lastError, from };
+      }
+
+      if (logId && data?.id) {
+        await markEmailSubmitted(logId, data.id);
       }
 
       console.info("[email] Resend accepted", {
         id: data?.id,
-        to: validRecipients,
-        subject: input.subject,
+        identity: identityKey,
+        template,
+        status: "submitted",
       });
 
-      return { success: true, id: data?.id };
+      return { success: true, id: data?.id, status: "submitted", from };
     } catch (error) {
       lastError =
         error instanceof Error ? error.message : "Failed to send email";
-      console.error(`[email] Attempt ${attempt} failed:`, error);
+      console.error(`[email] Attempt ${attempt} failed`);
 
       if (attempt < MAX_ATTEMPTS && isTransientError(lastError)) {
         await sleep(RETRY_DELAY_MS * attempt);
@@ -151,5 +213,6 @@ export async function sendEmail(input: {
     }
   }
 
-  return { success: false, error: lastError };
+  if (logId) await markEmailFailed(logId, lastError);
+  return { success: false, error: lastError, from };
 }

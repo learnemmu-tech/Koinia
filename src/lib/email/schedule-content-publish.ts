@@ -3,6 +3,7 @@ import "server-only";
 import {
   triggerContentAnnouncementEmails,
   triggerEventAnnouncementEmails,
+  triggerEventDetailsUpdatedEmails,
   type ContentPublishEmailType,
 } from "@/lib/email/triggers";
 import {
@@ -173,6 +174,39 @@ async function dispatchChurchContentPublishInApp(input: {
  * In-app + email fan-out after content is saved. Awaited so Vercel does not
  * freeze the isolate before delivery work starts. Failures never throw.
  */
+export function willNotifyEventRegistrants(
+  data: Record<string, unknown>,
+  existing: {
+    status?: string;
+    title?: string;
+    eventDate?: string;
+    eventTime?: string;
+    location?: string;
+  } | null
+): boolean {
+  if (!existing || existing.status !== "published") return false;
+  if (data.status === "draft") return false;
+  const fields = ["title", "eventDate", "eventTime", "location"] as const;
+  return fields.some((field) => {
+    const next = data[field];
+    if (typeof next !== "string") return false;
+    return next !== (existing[field] ?? "");
+  });
+}
+
+export async function dispatchEventRegistrantUpdateEmails(
+  eventId: string
+): Promise<void> {
+  try {
+    await triggerEventDetailsUpdatedEmails(eventId);
+  } catch (error) {
+    console.error("[email] event registrant update failed", {
+      eventId,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}
+
 export async function dispatchChurchContentPublishEmails(input: {
   collection: ContentCollection;
   contentId: string;

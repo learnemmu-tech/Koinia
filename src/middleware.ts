@@ -11,6 +11,16 @@ import {
 } from "@/lib/auth/auth-paths";
 import { isWorkspaceRoute } from "@/lib/dashboard-routes";
 import { churchGroupsRedirectPath } from "@/lib/templates/paths";
+import { lookupActiveCustomDomain } from "@/lib/custom-domains/edge-lookup";
+import {
+  customDomainRewritePath,
+  devCustomDomainCacheMapping,
+  isPlatformHostname,
+  isPlatformOnlyPath,
+  lookupDevCustomDomain,
+  primaryRedirectLocation,
+  requestHostnameFromHeaders,
+} from "@/lib/custom-domains/hostname";
 
 const AUTH_ONLY_PATHS = ["/signin", "/signup", "/forgot-password", "/sso-callback"];
 const POST_AUTH_CONTINUE_PATH = "/auth/continue";
@@ -128,10 +138,93 @@ function continueRequest(
   return response;
 }
 
+function requestHostname(req: NextRequest): string {
+  return requestHostnameFromHeaders({
+    host: req.headers.get("host"),
+    "x-forwarded-host": req.headers.get("x-forwarded-host"),
+  });
+}
+
+function platformOrigin(): string {
+  const app = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (app) return app.replace(/\/$/, "");
+  return "https://faithsouls.com";
+}
+
 export default clerkMiddleware(async (auth, req) => {
   const startedAt = Date.now();
   const traceId = traceIdFor(req);
   const { pathname } = req.nextUrl;
+  const hostname = requestHostname(req);
+
+  if (hostname && !isPlatformHostname(hostname)) {
+    if (pathname.startsWith("/api/") || pathname.startsWith("/trpc/")) {
+      return continueRequest(req, traceId, startedAt, "custom-domain-api");
+    }
+    if (pathname === "/domain-unavailable" || pathname.startsWith("/domain-unavailable/")) {
+      return continueRequest(req, traceId, startedAt, "domain-unavailable");
+    }
+    if (isPlatformOnlyPath(pathname)) {
+      const url = new URL(`${pathname}${req.nextUrl.search}`, `${platformOrigin()}/`);
+      return withTrace(
+        NextResponse.redirect(url),
+        traceId,
+        req,
+        startedAt,
+        "custom-domain-platform-path"
+      );
+    }
+
+    const redisMapping = await lookupActiveCustomDomain(hostname);
+    const devLookup = lookupDevCustomDomain(hostname);
+    const mapping =
+      redisMapping ?? (devLookup ? devCustomDomainCacheMapping(devLookup) : null);
+    if (!mapping) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/domain-unavailable";
+      return withTrace(
+        NextResponse.rewrite(url),
+        traceId,
+        req,
+        startedAt,
+        "custom-domain-unmapped"
+      );
+    }
+
+    const canonicalLocation = primaryRedirectLocation(
+      mapping,
+      hostname,
+      pathname,
+      req.nextUrl.search
+    );
+    if (canonicalLocation) {
+      return withTrace(
+        NextResponse.redirect(canonicalLocation, 308),
+        traceId,
+        req,
+        startedAt,
+        "custom-domain-canonical"
+      );
+    }
+
+    const dest = customDomainRewritePath(mapping.slug, pathname);
+    const rewriteUrl = req.nextUrl.clone();
+    rewriteUrl.pathname = dest;
+    const publicChurch =
+      dest.startsWith("/c/") &&
+      !requestHasClerkSession(req) &&
+      !isChurchWebsiteAuthPath(dest);
+    if (!publicChurch) {
+      await auth();
+    }
+    const response = NextResponse.rewrite(rewriteUrl);
+    response.headers.set("x-koinia-pathname", dest);
+    response.headers.set(
+      "x-koinia-session",
+      requestHasClerkSession(req) ? "1" : "0"
+    );
+    return withTrace(response, traceId, req, startedAt, "custom-domain-rewrite");
+  }
 
   // Church `/groups` is an alias of Ministries. Redirect before layouts render
   // so the document is a real HTTP 307 instead of a streamed blank shell.

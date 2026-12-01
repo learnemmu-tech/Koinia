@@ -11,6 +11,7 @@ export function EventAnnouncementEmail({
   location,
   description,
   eventId,
+  isUpdate,
 }: {
   userName: string;
   eventTitle: string;
@@ -19,10 +20,20 @@ export function EventAnnouncementEmail({
   location?: string;
   description: string;
   eventId: string;
+  isUpdate?: boolean;
 }) {
   return (
-    <EmailLayout preview={`New event: ${eventTitle}`} eyebrow="Event" title={eventTitle}>
-      <EmailText>Hi {userName}, a new event has been published.</EmailText>
+    <EmailLayout
+      preview={isUpdate ? `Event update: ${eventTitle}` : `New event: ${eventTitle}`}
+      eyebrow="Event"
+      title={eventTitle}
+    >
+      <EmailText>
+        Hi {userName},{" "}
+        {isUpdate
+          ? "an event you registered for has been updated."
+          : "a new event has been published."}
+      </EmailText>
       <EmailFacts
         rows={[
           ["Date", eventDate],

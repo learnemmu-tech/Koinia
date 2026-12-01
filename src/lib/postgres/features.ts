@@ -920,6 +920,19 @@ export async function registerUserForEvent(input: {
   return { ok: true, alreadyRegistered: false };
 }
 
+export async function listEventRegistrationEmailRecipients(eventId: string) {
+  if (!isPostgresUuid(eventId)) return [];
+  const rows = await db
+    .select({
+      userId: eventRegistrations.userId,
+      email: eventRegistrations.userEmail,
+      userName: eventRegistrations.userName,
+    })
+    .from(eventRegistrations)
+    .where(eq(eventRegistrations.eventId, eventId));
+  return rows.filter((row) => row.email.trim().length > 0);
+}
+
 export async function listPrayerRequests(
   scope: ContentQueryInput,
   options?: {

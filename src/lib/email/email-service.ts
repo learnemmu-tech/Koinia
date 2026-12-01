@@ -17,6 +17,12 @@ import { ShortPublishedEmail } from "@/emails/templates/short-published-email";
 import { SongPublishedEmail } from "@/emails/templates/song-published-email";
 import { TrialLifecycleEmail } from "@/emails/templates/trial-lifecycle-email";
 import { WelcomeEmail } from "@/emails/templates/welcome-email";
+import { InvitationEmail } from "@/emails/templates/invitation-email";
+import { PaymentFailedEmail } from "@/emails/templates/payment-failed-email";
+import { PrivacyAcknowledgmentEmail } from "@/emails/templates/privacy-acknowledgment-email";
+import { SecurityAlertEmail } from "@/emails/templates/security-alert-email";
+import { SubscriptionCancelledEmail } from "@/emails/templates/subscription-cancelled-email";
+import { SubscriptionPaymentEmail } from "@/emails/templates/subscription-payment-email";
 
 import { emailConfig } from "./config";
 import { sendEmail } from "./send-email";
@@ -56,6 +62,9 @@ export const EmailService = {
       to: input.to,
       subject: `Welcome to ${emailConfig.appName}`,
       react: WelcomeEmail({ userName }),
+      templateId: "welcome",
+      userId: input.userId,
+      idempotencyKey: input.userId ? `welcome:${input.userId}` : undefined,
     });
   },
 
@@ -68,13 +77,15 @@ export const EmailService = {
   }): Promise<SendEmailResult> {
     return sendEmail({
       to: input.to,
-      subject: "Welcome to FaithConnectHub — Your Organization Is Ready",
+      subject: "Welcome to FaithSouls — Your Organization Is Ready",
       react: OrganizationCreatedEmail({
         userName: input.userName,
         organizationName: input.organizationName,
         churchName: input.churchName,
         organizationId: input.organizationId,
       }),
+      templateId: "organization_created",
+      organizationId: input.organizationId,
     });
   },
 
@@ -96,6 +107,7 @@ export const EmailService = {
         churchName: input.churchName,
         actionUrl: `${emailConfig.appUrl}/groups/${encodeURIComponent(input.groupId)}`,
       }),
+      templateId: "group_invitation",
     });
   },
 
@@ -112,6 +124,8 @@ export const EmailService = {
         userName: input.userName,
         churchName: input.churchName,
       }),
+      templateId: "membership_approved",
+      userId: input.userId,
     });
   },
 
@@ -137,6 +151,8 @@ export const EmailService = {
         prayerTitle: input.prayerTitle,
         prayerId: input.prayerId,
       }),
+      templateId: "prayer_confirmation",
+      userId: input.userId,
     });
   },
 
@@ -162,6 +178,8 @@ export const EmailService = {
         prayerTitle: input.prayerTitle,
         prayerId: input.prayerId,
       }),
+      templateId: "prayer_approved",
+      userId: input.userId,
     });
   },
 
@@ -191,6 +209,9 @@ export const EmailService = {
         date: input.date,
         campaignTitle: input.campaignTitle,
       }),
+      templateId: "donation_receipt",
+      userId: input.userId,
+      idempotencyKey: `donation-receipt:${input.donationId}`,
     });
   },
 
@@ -203,6 +224,7 @@ export const EmailService = {
     location?: string;
     eventId: string;
     userId?: string;
+    idempotencyKey?: string;
   }): Promise<SendEmailResult> {
     if (input.userId) {
       const allowed = await shouldSendUserEmail(input.userId, "event");
@@ -222,6 +244,9 @@ export const EmailService = {
         location: input.location,
         eventId: input.eventId,
       }),
+      templateId: "event_registration",
+      userId: input.userId,
+      idempotencyKey: input.idempotencyKey,
     });
   },
 
@@ -235,6 +260,8 @@ export const EmailService = {
     description: string;
     eventId: string;
     userId?: string;
+    isUpdate?: boolean;
+    idempotencyKey?: string;
   }): Promise<SendEmailResult> {
     if (input.userId) {
       const allowed = await shouldSendUserEmail(input.userId, "event");
@@ -245,7 +272,9 @@ export const EmailService = {
 
     return sendEmail({
       to: input.to,
-      subject: `New event: ${input.eventTitle}`,
+      subject: input.isUpdate
+        ? `Event update: ${input.eventTitle}`
+        : `New event: ${input.eventTitle}`,
       react: EventAnnouncementEmail({
         userName: input.userName,
         eventTitle: input.eventTitle,
@@ -254,7 +283,11 @@ export const EmailService = {
         location: input.location,
         description: input.description,
         eventId: input.eventId,
+        isUpdate: input.isUpdate,
       }),
+      templateId: "event_announcement",
+      userId: input.userId,
+      idempotencyKey: input.idempotencyKey,
     });
   },
 
@@ -280,6 +313,9 @@ export const EmailService = {
         description: input.description,
         songId: input.songId,
       }),
+      templateId: "song_published",
+      userId: input.userId,
+      idempotencyKey: `song-published:${input.songId}:${input.userId ?? input.to}`,
     });
   },
 
@@ -307,6 +343,9 @@ export const EmailService = {
         scriptureReference: input.scriptureReference,
         sermonId: input.sermonId,
       }),
+      templateId: "sermon_published",
+      userId: input.userId,
+      idempotencyKey: `sermon-published:${input.sermonId}:${input.userId ?? input.to}`,
     });
   },
 
@@ -332,6 +371,9 @@ export const EmailService = {
         summary: input.summary,
         articleId: input.articleId,
       }),
+      templateId: "article_published",
+      userId: input.userId,
+      idempotencyKey: `article-published:${input.articleId}:${input.userId ?? input.to}`,
     });
   },
 
@@ -356,6 +398,9 @@ export const EmailService = {
         caption: input.caption,
         shortId: input.shortId,
       }),
+      templateId: "short_published",
+      userId: input.userId,
+      idempotencyKey: `short-published:${input.shortId}:${input.userId ?? input.to}`,
     });
   },
 
@@ -383,6 +428,9 @@ export const EmailService = {
         description: input.description,
         campaignId: input.campaignId,
       }),
+      templateId: "donation_campaign",
+      userId: input.userId,
+      idempotencyKey: `donation-campaign:${input.campaignId}:${input.userId ?? input.to}`,
     });
   },
 
@@ -398,6 +446,7 @@ export const EmailService = {
         name: input.name,
         subject: input.subject,
       }),
+      templateId: "contact_confirmation",
     });
   },
 
@@ -432,6 +481,7 @@ export const EmailService = {
           Message: input.message,
         },
       }),
+      templateId: "contact_inbox",
     });
   },
 
@@ -452,6 +502,7 @@ export const EmailService = {
         details: payload.details,
         actionUrl: payload.actionUrl,
       }),
+      templateId: "admin_notification",
     });
   },
 
@@ -466,6 +517,148 @@ export const EmailService = {
       to: input.to,
       subject: input.title,
       react: TrialLifecycleEmail(input),
+      templateId: "trial_lifecycle",
+    });
+  },
+
+  async sendChurchInvitation(input: {
+    to: string;
+    role: string;
+    inviteLink: string;
+    churchName?: string;
+    expiresInDays?: number;
+    organizationId?: string;
+    idempotencyKey?: string;
+  }): Promise<SendEmailResult> {
+    const churchName = input.churchName?.trim();
+    return sendEmail({
+      to: input.to,
+      subject: churchName
+        ? `You're invited to join ${churchName} on FaithSouls`
+        : "You're invited to join FaithSouls",
+      react: InvitationEmail({
+        role: input.role,
+        inviteLink: input.inviteLink,
+        churchName,
+        expiresInDays: input.expiresInDays,
+      }),
+      templateId: "church_invitation",
+      organizationId: input.organizationId,
+      idempotencyKey: input.idempotencyKey,
+    });
+  },
+
+  async sendSecurityAlert(input: {
+    to: string;
+    userName: string;
+    summary: string;
+    userId?: string;
+  }): Promise<SendEmailResult> {
+    return sendEmail({
+      to: input.to,
+      subject: "Security notice for your FaithSouls account",
+      react: SecurityAlertEmail({
+        userName: input.userName,
+        summary: input.summary,
+      }),
+      templateId: "security_alert",
+      userId: input.userId,
+    });
+  },
+
+  async sendPrivacyAcknowledgment(input: {
+    to: string;
+    name: string;
+  }): Promise<SendEmailResult> {
+    return sendEmail({
+      to: input.to,
+      subject: "We received your privacy request",
+      react: PrivacyAcknowledgmentEmail({ name: input.name }),
+      templateId: "privacy_acknowledgment",
+    });
+  },
+
+  async sendPaymentFailed(input: {
+    to: string;
+    organizationName: string;
+    planName: string;
+    organizationId?: string;
+    idempotencyKey?: string;
+  }): Promise<SendEmailResult> {
+    return sendEmail({
+      to: input.to,
+      subject: "A FaithSouls subscription payment could not be completed",
+      react: PaymentFailedEmail({
+        organizationName: input.organizationName,
+        planName: input.planName,
+      }),
+      templateId: "payment_failed",
+      organizationId: input.organizationId,
+      idempotencyKey: input.idempotencyKey,
+    });
+  },
+
+  async sendSubscriptionCancelled(input: {
+    to: string;
+    organizationName: string;
+    planName: string;
+    accessEndsOn?: string | null;
+    organizationId?: string;
+    idempotencyKey?: string;
+  }): Promise<SendEmailResult> {
+    return sendEmail({
+      to: input.to,
+      subject: "Your FaithSouls subscription cancellation is confirmed",
+      react: SubscriptionCancelledEmail({
+        organizationName: input.organizationName,
+        planName: input.planName,
+        accessEndsOn: input.accessEndsOn,
+      }),
+      templateId: "subscription_cancelled",
+      organizationId: input.organizationId,
+      idempotencyKey: input.idempotencyKey,
+    });
+  },
+
+  async sendSubscriptionPaymentNotice(input: {
+    to: string;
+    organizationName: string;
+    planName: string;
+    amount: string;
+    currency: string;
+    billingInterval: string;
+    paymentDate: string;
+    paymentId: string;
+    subscriptionId?: string | null;
+    status: string;
+    nextBillingDate?: string | null;
+    invoiceUrl?: string | null;
+    recurring?: boolean;
+    organizationId?: string;
+  }): Promise<SendEmailResult> {
+    return sendEmail({
+      to: input.to,
+      subject: input.recurring
+        ? "Your FaithSouls subscription payment was received"
+        : "Your FaithSouls subscription is now active",
+      react: SubscriptionPaymentEmail({
+        organizationName: input.organizationName,
+        planName: input.planName,
+        amount: input.amount,
+        currency: input.currency,
+        billingInterval: input.billingInterval,
+        paymentDate: input.paymentDate,
+        paymentId: input.paymentId,
+        subscriptionId: input.subscriptionId,
+        status: input.status,
+        nextBillingDate: input.nextBillingDate,
+        invoiceUrl: input.invoiceUrl,
+        billingUrl: `${emailConfig.appUrl}/dashboard/billing`,
+        recurring: input.recurring,
+      }),
+      templateId: input.recurring ? "payment_successful" : "subscription_activated",
+      organizationId: input.organizationId,
+      idempotencyKey: `billing-payment:${input.paymentId}`,
     });
   },
 };

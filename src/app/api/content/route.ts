@@ -4,7 +4,9 @@ import { isPlatformSuperAdmin } from "@/lib/auth/platform-role";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
 import {
   dispatchChurchContentPublishEmails,
+  dispatchEventRegistrantUpdateEmails,
   isStoredContentPublished,
+  willNotifyEventRegistrants,
   willUpdatePublishContent,
 } from "@/lib/email/schedule-content-publish";
 import {
@@ -63,6 +65,10 @@ type ContentRecord = {
   published?: boolean;
   isPublished?: boolean;
   status?: string;
+  title?: string;
+  eventDate?: string;
+  eventTime?: string;
+  location?: string;
 };
 
 async function _churchIdForRecord(
@@ -305,6 +311,10 @@ export async function POST(request: Request) {
     const newlyPublished =
       existingRecord?.contentScope !== "platform_public" &&
       willUpdatePublishContent(collection, data, existingRecord);
+    const notifyRegistrants =
+      collection === "events" &&
+      !newlyPublished &&
+      willNotifyEventRegistrants(data, existingRecord);
     after(() => {
       void dispatchChurchContentPublishEmails({
         collection,
@@ -312,6 +322,9 @@ export async function POST(request: Request) {
         excludeClerkId: decoded.uid,
         isNewlyPublished: newlyPublished,
       });
+      if (notifyRegistrants) {
+        void dispatchEventRegistrantUpdateEmails(recordId);
+      }
     });
     await revalidateChurchPublicSite(existingRecord?.churchId);
     if (process.env.NODE_ENV !== "production") {

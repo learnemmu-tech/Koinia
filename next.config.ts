@@ -10,6 +10,7 @@ const isProd = process.env.NODE_ENV === "production";
 const isDocker = process.env.IS_DOCKER === "true";
 
 const config: NextConfig = {
+  ...(!isProd ? { allowedDevOrigins: ["*.test"] } : {}),
   // Keep `next dev` and `next build` from sharing an incomplete `.next` cache.
   // A partial app-paths-manifest from the dev server makes collect-page-data
   // throw PageNotFoundError for real routes such as /forgot-password.

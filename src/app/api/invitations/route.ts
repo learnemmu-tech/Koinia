@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 
+import { EmailService } from "@/lib/email";
 import {
   createInvitation,
   listInvitationsForOrganization,
 } from "@/lib/organization/invitation-server";
 import { getMembershipForUser } from "@/lib/organization/organization-server";
+import { getChurchRowById } from "@/lib/postgres/tenants";
 import type { MembershipRole } from "@/types/membership";
 import { roleMeetsMinimum } from "@/types/membership";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
@@ -61,11 +63,6 @@ export async function POST(request: Request) {
   if (!decoded) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
-  const authHeader = request.headers.get("authorization");
-  const token = authHeader?.startsWith("Bearer ") ?
-    authHeader.slice(7)
-  : "";
 
   try {
     const body = (await request.json()) as {
@@ -129,29 +126,27 @@ export async function POST(request: Request) {
 
     if (deliveryMethod === "email" && body.email?.trim()) {
       try {
-        const emailRes = await fetch(`${baseUrl}/api/email/invitation`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            email: body.email.trim(),
-            inviteLink,
-            role,
-          }),
+        const church = await getChurchRowById(invitation.churchId);
+        const expiresInDays = Math.max(
+          1,
+          Math.ceil((invitation.expiresAt - Date.now()) / (24 * 60 * 60 * 1000))
+        );
+        const result = await EmailService.sendChurchInvitation({
+          to: body.email.trim(),
+          role,
+          inviteLink,
+          churchName: church?.name,
+          expiresInDays,
+          organizationId: invitation.organizationId,
+          idempotencyKey: `church-invitation:${invitation.token}`,
         });
-
-        emailSent = emailRes.ok;
-        if (!emailRes.ok) {
-          console.error(
-            "[api/invitations] email dispatch failed:",
-            await emailRes.text().catch(() => "unknown error")
-          );
+        emailSent = result.success;
+        if (!result.success) {
+          console.error("[api/invitations] email dispatch failed");
         }
-      } catch (emailError) {
+      } catch {
         emailSent = false;
-        console.error("[api/invitations] email dispatch failed:", emailError);
+        console.error("[api/invitations] email dispatch failed");
       }
     }
 

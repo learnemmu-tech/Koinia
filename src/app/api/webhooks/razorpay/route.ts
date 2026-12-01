@@ -13,6 +13,7 @@ import {
   failSubscriptionCheckoutByProviderId,
   markRazorpayWebhookEventProcessed,
 } from "@/lib/subscription/razorpay-subscription-server";
+import { notifySubscriptionPaymentFailed } from "@/lib/subscription/subscription-payment-notice";
 
 export async function POST(request: Request) {
   // PUBLIC_MUTATION: Razorpay signature is verified before any state change.
@@ -79,6 +80,14 @@ export async function POST(request: Request) {
           return NextResponse.json({ received: true });
         }
         await failSubscriptionCheckoutByProviderId(paymentSubscriptionId);
+        try {
+          await notifySubscriptionPaymentFailed({
+            razorpaySubscriptionId: paymentSubscriptionId,
+            paymentId: payment?.id,
+          });
+        } catch {
+          console.error("[webhooks/razorpay] payment failed email skipped");
+        }
         await markRazorpayWebhookEventProcessed(eventId);
         return NextResponse.json({ received: true });
       }

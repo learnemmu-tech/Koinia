@@ -7,6 +7,7 @@ import {
   resolveUserMembershipRouting,
 } from "@/lib/auth/membership-routing-server";
 import type { MembershipRoutingResult } from "@/lib/auth/membership-routing";
+import { triggerWelcomeEmails } from "@/lib/email/triggers";
 import { upsertAppUserFromClerk } from "@/lib/postgres/upsert-app-user";
 import { createRequestTimer, timed } from "@/lib/perf";
 
@@ -27,7 +28,7 @@ export async function completePostAuthRouting(
     timer.mark("clerk");
     const email = clerkUser.primaryEmailAddress?.emailAddress ?? "";
 
-    await timed("post-auth.upsert", () =>
+    const syncResult = await timed("post-auth.upsert", () =>
       upsertAppUserFromClerk({
         clerkId: clerkUserId,
         email,
@@ -38,6 +39,14 @@ export async function completePostAuthRouting(
       })
     );
     timer.mark("upsert");
+    if (syncResult.created && email.trim()) {
+      triggerWelcomeEmails({
+        email: email.trim(),
+        firstName: clerkUser.firstName ?? "",
+        lastName: clerkUser.lastName ?? "",
+        userId: syncResult.id,
+      });
+    }
   } catch (error) {
     console.error("[auth] PostgreSQL user sync failed during post-auth routing", error);
   }

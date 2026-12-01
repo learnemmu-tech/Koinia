@@ -191,6 +191,19 @@ export async function rateLimitCookieConsent(
   return rateLimitByKey(`cookie:${identifier}`, "fch-cookie", limit, windowMs);
 }
 
+export async function rateLimitCustomDomain(
+  identifier: string,
+  limit = 20,
+  windowMs = 60 * 60 * 1000
+): Promise<{ allowed: boolean; retryAfterMs?: number }> {
+  return rateLimitByKey(
+    `custom-domain:${identifier}`,
+    "fch-cdomain",
+    limit,
+    windowMs
+  );
+}
+
 export async function rateLimitPaymentVerify(
   identifier: string,
   limit = 30,

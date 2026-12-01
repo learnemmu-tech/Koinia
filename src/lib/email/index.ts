@@ -15,3 +15,10 @@ export {
 export { EmailService } from "./email-service";
 export { dispatchEmail } from "./dispatch";
 export { isEmailConfigured } from "./config";
+export { sendEmail } from "./send-email";
+export {
+  DEFAULT_EMAIL_IDENTITY,
+  getEmailIdentity,
+  identityForTemplate,
+  isTransactionalMandatory,
+} from "./identities";

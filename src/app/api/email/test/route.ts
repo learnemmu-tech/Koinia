@@ -32,7 +32,13 @@ export async function POST(request: Request) {
 
   const { to, type } = parsed.data;
   const types = type === "all" ? [...TEST_EMAIL_TYPES] : [type];
-  const results: Array<{ type: string; success: boolean; id?: string; error?: string }> = [];
+  const results: Array<{
+    type: string;
+    success: boolean;
+    id?: string;
+    from?: string;
+    error?: string;
+  }> = [];
 
   for (const template of types) {
     const message = renderTestEmail(template);
@@ -40,22 +46,26 @@ export async function POST(request: Request) {
       to,
       subject: message.subject,
       react: message.react,
+      templateId: template === "welcome" ? "welcome" : undefined,
     });
     results.push({
       type: template,
       success: result.success,
       id: result.id,
+      from: result.from,
       error: result.error,
     });
   }
 
   const accepted = results.filter((item) => item.success).length;
+  const from =
+    results.find((item) => item.from)?.from ?? emailConfig.from;
   return NextResponse.json(
     {
       accepted,
       failed: results.length - accepted,
       to,
-      from: emailConfig.from,
+      from,
       providerAccepted: accepted > 0 && accepted === results.length,
       inboxDeliveryConfirmed: false,
       results,

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { getAppUserByClerkId } from "@/lib/postgres/app-user";
+import { isPostgresUuid } from "@/lib/postgres/uuid";
 import {
   canSendPreferenceEmail,
   DEFAULT_EMAIL_PREFERENCES,
@@ -16,9 +17,17 @@ export async function getUserEmailPreferences(
   userId: string
 ): Promise<EmailNotificationPreferences> {
   try {
-    const appUser = await getAppUserByClerkId(userId);
-    if (!appUser) return { ...DEFAULT_EMAIL_PREFERENCES };
-    return normalizeEmailPreferences(appUser.emailPreferences);
+    const byClerk = await getAppUserByClerkId(userId);
+    if (byClerk) return normalizeEmailPreferences(byClerk.emailPreferences);
+    if (isPostgresUuid(userId)) {
+      const [row] = await db
+        .select({ emailPreferences: users.emailPreferences })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (row) return normalizeEmailPreferences(row.emailPreferences);
+    }
+    return { ...DEFAULT_EMAIL_PREFERENCES };
   } catch (error) {
     console.error("[email] Failed to load user preferences:", error);
     return { ...DEFAULT_EMAIL_PREFERENCES };

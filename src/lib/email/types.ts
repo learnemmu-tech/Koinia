@@ -18,6 +18,8 @@ export type EmailNotificationPreferences = {
 export type SendEmailResult = {
   success: boolean;
   id?: string;
+  status?: "submitted" | "delivered" | "failed";
+  from?: string;
   error?: string;
 };
 

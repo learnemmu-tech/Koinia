@@ -1,9 +1,16 @@
 import "server-only";
 
-export const VERIFIED_EMAIL_DOMAIN = "futureblock.in";
-const DEFAULT_FROM = "FaithConnectHub <notifications@futureblock.in>";
+import { EMAIL_SENDING_DOMAIN, formatEmailFrom } from "./identities";
 
 const EMAIL_REGEX = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+
+export const VERIFIED_EMAIL_DOMAIN =
+  process.env.EMAIL_SENDING_DOMAIN?.trim().toLowerCase() || EMAIL_SENDING_DOMAIN;
+
+const DEFAULT_FROM = formatEmailFrom(
+  "FaithSouls Notifications",
+  `notifications@${VERIFIED_EMAIL_DOMAIN}`
+);
 
 /**
  * Resend accepts:
@@ -28,10 +35,6 @@ export function resolveResendFromAddress(raw: string | undefined): string {
   const candidate = raw?.trim();
 
   if (!candidate) {
-    console.warn(
-      "[email] RESEND_FROM_EMAIL is empty — using default:",
-      DEFAULT_FROM
-    );
     return DEFAULT_FROM;
   }
 
@@ -40,8 +43,7 @@ export function resolveResendFromAddress(raw: string | undefined): string {
       "[email] Invalid RESEND_FROM_EMAIL format:",
       JSON.stringify(candidate),
       "— expected email@example.com or Name <email@example.com>.",
-      "Using default:",
-      DEFAULT_FROM
+      "Using default sender."
     );
     return DEFAULT_FROM;
   }
@@ -50,7 +52,7 @@ export function resolveResendFromAddress(raw: string | undefined): string {
   const domain = email.split("@")[1]?.toLowerCase();
   if (domain !== VERIFIED_EMAIL_DOMAIN) {
     console.error(
-      "[email] RESEND_FROM_EMAIL must belong to the verified domain:",
+      "[email] RESEND_FROM_EMAIL must belong to the configured sending domain:",
       VERIFIED_EMAIL_DOMAIN,
       "Using default sender."
     );
@@ -66,10 +68,7 @@ export function resolveReplyToAddress(
 ): string {
   const candidate = raw?.trim() || fallback.trim();
   if (!EMAIL_REGEX.test(candidate)) {
-    console.warn(
-      "[email] Invalid RESEND_REPLY_TO — using fallback:",
-      fallback
-    );
+    console.warn("[email] Invalid RESEND_REPLY_TO — using fallback.");
     return fallback;
   }
   return candidate;

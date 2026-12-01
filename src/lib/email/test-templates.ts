@@ -71,7 +71,9 @@ export function renderTestEmail(type: TestEmailType): {
         subject: "[Test] Member invitation",
         react: InvitationEmail({
           role: "member",
-          inviteLink: `${app}/`,
+          inviteLink: `${app}/invite/test-token`,
+          churchName: "Sample Church",
+          expiresInDays: 14,
         }),
       };
     case "contact":

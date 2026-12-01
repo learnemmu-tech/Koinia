@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { InvitationEmail } from "@/emails/templates/invitation-email";
-import { sendEmail } from "@/lib/email/send-email";
+import { EmailService } from "@/lib/email";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
 import { getMembershipForUser } from "@/lib/organization/organization-server";
 import { getInvitationByToken } from "@/lib/postgres/invitations";
+import { getChurchRowById } from "@/lib/postgres/tenants";
 import { rateLimitEmailSend } from "@/lib/rate-limit";
 import { roleMeetsMinimum } from "@/types/membership";
 
@@ -37,7 +37,6 @@ export async function POST(request: Request) {
 
     const email = body.email?.trim();
     const inviteLink = body.inviteLink?.trim();
-    const role = body.role ?? "member";
 
     if (!email || !inviteLink) {
       return NextResponse.json(
@@ -76,10 +75,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const result = await sendEmail({
+    const church = await getChurchRowById(invitation.churchId);
+    const expiresInDays = Math.max(
+      1,
+      Math.ceil((invitation.expiresAt - Date.now()) / (24 * 60 * 60 * 1000))
+    );
+    const result = await EmailService.sendChurchInvitation({
       to: email,
-      subject: "You're invited to join FaithConnectHub",
-      react: InvitationEmail({ role, inviteLink }),
+      role: invitation.role,
+      inviteLink,
+      churchName: church?.name,
+      expiresInDays,
+      organizationId: invitation.organizationId,
+      idempotencyKey: `church-invitation:${token}`,
     });
 
     if (!result.success) {

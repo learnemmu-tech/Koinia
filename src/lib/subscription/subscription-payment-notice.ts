@@ -2,11 +2,16 @@ import "server-only";
 
 import { and, eq, inArray, isNull } from "drizzle-orm";
 
-import { SubscriptionPaymentEmail } from "@/emails/templates/subscription-payment-email";
 import { db } from "@/db";
-import { billingReceipts, notifications, organizations, users } from "@/db/schema";
-import { emailConfig } from "@/lib/email/config";
-import { sendEmail } from "@/lib/email/send-email";
+import {
+  billingReceipts,
+  notifications,
+  organizations,
+  subscriptionCheckoutAttempts,
+  subscriptions,
+  users,
+} from "@/db/schema";
+import { EmailService } from "@/lib/email";
 import { createUserNotifications } from "@/lib/postgres/features";
 import type { RazorpayInvoiceResponse } from "@/lib/payments/razorpay-subscriptions";
 import { formatReceiptAmount } from "@/lib/subscription/receipt-pdf";
@@ -133,26 +138,21 @@ export async function notifySubscriptionPayments({
       });
     }
 
-    const result = await sendEmail({
+    const result = await EmailService.sendSubscriptionPaymentNotice({
       to: owner.email,
-      subject: recurring
-        ? "Your FaithConnectHub subscription payment was received"
-        : "Your FaithConnectHub subscription is now active!",
-      react: SubscriptionPaymentEmail({
-        organizationName: owner.organizationName,
-        planName,
-        amount: formatReceiptAmount(receipt.amountMinor, receipt.currency),
-        currency: receipt.currency,
-        billingInterval: intervalLabel,
-        paymentDate,
-        paymentId: receipt.providerPaymentId,
-        subscriptionId,
-        status: status === "active" ? "Active" : status,
-        nextBillingDate: nextLabel,
-        invoiceUrl: invoiceUrlFor(invoices, receipt.providerPaymentId),
-        billingUrl: `${emailConfig.appUrl}/dashboard/billing`,
-        recurring,
-      }),
+      organizationName: owner.organizationName,
+      planName,
+      amount: formatReceiptAmount(receipt.amountMinor, receipt.currency),
+      currency: receipt.currency,
+      billingInterval: intervalLabel,
+      paymentDate,
+      paymentId: receipt.providerPaymentId,
+      subscriptionId,
+      status: status === "active" ? "Active" : status,
+      nextBillingDate: nextLabel,
+      invoiceUrl: invoiceUrlFor(invoices, receipt.providerPaymentId),
+      recurring,
+      organizationId,
     });
 
     if (!result.success) {
@@ -173,4 +173,100 @@ export async function notifySubscriptionPayments({
 
 function isPaidPlanId(planId: string): planId is "starter" | "professional" {
   return planId === "starter" || planId === "professional";
+}
+
+async function billingOwner(organizationId: string) {
+  const [owner] = await db
+    .select({
+      userId: users.id,
+      email: users.email,
+      organizationName: organizations.name,
+    })
+    .from(organizations)
+    .innerJoin(users, eq(users.id, organizations.ownerId))
+    .where(eq(organizations.id, organizationId))
+    .limit(1);
+  return owner ?? null;
+}
+
+export async function notifySubscriptionPaymentFailed(input: {
+  razorpaySubscriptionId: string;
+  paymentId?: string;
+}): Promise<void> {
+  const paymentId = input.paymentId?.trim();
+  if (!paymentId) return;
+
+  const [row] = await db
+    .select({
+      organizationId: subscriptions.organizationId,
+      planId: subscriptions.planId,
+    })
+    .from(subscriptions)
+    .where(eq(subscriptions.razorpaySubscriptionId, input.razorpaySubscriptionId))
+    .limit(1);
+
+  let organizationId = row?.organizationId;
+  let planId = row?.planId;
+
+  if (!organizationId || !planId) {
+    const [attempt] = await db
+      .select({
+        organizationId: subscriptionCheckoutAttempts.organizationId,
+        planId: subscriptionCheckoutAttempts.planId,
+      })
+      .from(subscriptionCheckoutAttempts)
+      .where(
+        eq(
+          subscriptionCheckoutAttempts.providerSubscriptionId,
+          input.razorpaySubscriptionId
+        )
+      )
+      .limit(1);
+    organizationId = attempt?.organizationId;
+    planId = attempt?.planId;
+  }
+
+  if (!organizationId || !planId || !isPaidPlanId(planId)) return;
+
+  const owner = await billingOwner(organizationId);
+  if (!owner?.email?.trim()) return;
+
+  const result = await EmailService.sendPaymentFailed({
+    to: owner.email,
+    organizationName: owner.organizationName,
+    planName: getPlan(planId).name,
+    organizationId,
+    idempotencyKey: `billing-failed:${paymentId}`,
+  });
+  if (!result.success) {
+    console.error("[subscription notice] payment failed email skipped", {
+      organizationId,
+    });
+  }
+}
+
+export async function notifySubscriptionCancelled(input: {
+  organizationId: string;
+  planId: string;
+  razorpaySubscriptionId: string;
+  accessEndsOn?: Date | null;
+  eventKey: string;
+}): Promise<void> {
+  if (!isPaidPlanId(input.planId)) return;
+  const owner = await billingOwner(input.organizationId);
+  if (!owner?.email?.trim()) return;
+
+  const result = await EmailService.sendSubscriptionCancelled({
+    to: owner.email,
+    organizationName: owner.organizationName,
+    planName: getPlan(input.planId).name,
+    accessEndsOn: formatWhen(input.accessEndsOn),
+    organizationId: input.organizationId,
+    idempotencyKey: `billing-cancelled:${input.razorpaySubscriptionId}:${input.eventKey}`,
+  });
+  if (!result.success) {
+    console.error("[subscription notice] cancellation email skipped", {
+      organizationId: input.organizationId,
+    });
+  }
 }
