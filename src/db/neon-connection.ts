@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { parse } from "pg-connection-string";
 
 import { normalizeDatabaseUrl } from "./normalize-database-url";
@@ -23,6 +26,11 @@ function neonHostname(connectionString: string): string | null {
   return connectionString.match(NEON_HOST)?.groups?.host ?? null;
 }
 
+function readRdsCaBundle(): string {
+  const certificatePath = join(process.cwd(), "global-bundle.pem");
+  return readFileSync(certificatePath, "utf8");
+}
+
 export function neonConnectionConfig(
   connectionString: string
 ): NeonConnectionConfig {
@@ -30,12 +38,7 @@ export function neonConnectionConfig(
 
   // Production AWS RDS configuration.
   if (process.env.VERCEL) {
-    const ca = process.env.RDS_CA_CERT;
-
-    if (!ca) {
-      throw new Error("RDS_CA_CERT is missing in production.");
-    }
-
+    const ca = readRdsCaBundle();
     const parsed = parse(normalized);
 
     if (!parsed.host) {
@@ -50,8 +53,8 @@ export function neonConnectionConfig(
       database: parsed.database ?? undefined,
       ssl: {
         ca,
-        servername: parsed.host,
         rejectUnauthorized: true,
+        servername: parsed.host,
       },
     };
   }

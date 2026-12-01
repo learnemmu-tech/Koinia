@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
 import { neonConnectionConfig } from "./neon-connection";
 import * as schema from "./schema";
 
-const POOL_KEY = "neon-public-dns-v1";
+const POOL_KEY = "rds-ca-bundle-v1";
 
 const globalForDb = globalThis as unknown as {
   pgPool?: Pool;

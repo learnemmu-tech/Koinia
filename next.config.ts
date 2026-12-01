@@ -19,6 +19,13 @@ const config: NextConfig = {
   devIndicators: false,
   reactStrictMode: true,
   serverExternalPackages: ["pg"],
+  // Ship the AWS RDS CA bundle with every server function. The path is
+  // read at runtime from the deployment root (`process.cwd()`).
+  outputFileTracingIncludes: {
+    "/": ["./global-bundle.pem"],
+    "/*": ["./global-bundle.pem"],
+    "/**/*": ["./global-bundle.pem"],
+  },
   images: {
     remotePatterns: [
       {

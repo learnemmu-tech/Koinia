@@ -230,7 +230,7 @@ test("trial end is 14 days after confirmation time", () => {
 
 test("a subscription with no trial is not treated as expired", () => {
   assert.equal(
-    isTrialNotStarted({ status: "incomplete", trialStart: null, trialEnd: null }),
+    isTrialNotStarted({ status: "incomplete", trialStart: undefined, trialEnd: undefined }),
     true
   );
   const lifecycle = notStartedTrialLifecycle();

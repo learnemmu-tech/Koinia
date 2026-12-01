@@ -113,7 +113,8 @@ test("return paths stay internal and name the originating screen", () => {
   assert.equal(legalReturnLabel("/c/grace/login"), "Back to Sign In");
   assert.equal(legalReturnLabel("/signup"), "Back to Create Account");
   assert.equal(legalHref("/legal/terms", "/c/grace/login"), "/legal/terms?returnTo=%2Fc%2Fgrace%2Flogin");
-  assert.equal(MEMBER_LEGAL_NAV.some((item) => item.slug === "subscriptions"), false);
+  const memberSlugs: readonly string[] = MEMBER_LEGAL_NAV.map((item) => item.slug);
+  assert.equal(memberSlugs.includes("subscriptions"), false);
 });
 
 test("authentication templates link to the canonical legal routes", () => {
