@@ -34,6 +34,7 @@ export async function HeritageHeader({ model }: { model: ChurchWebsiteViewModel 
               src={logo}
               alt=""
               fill
+              unoptimized
               className="object-contain object-center"
               sizes="48px"
             />

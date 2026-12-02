@@ -20,6 +20,7 @@ export const LEGAL_DOCUMENT_SLUGS = [
   "retention",
   "privacy-rights",
   "grievances",
+  "refunds",
 ] as const;
 
 export type LegalDocumentSlug = (typeof LEGAL_DOCUMENT_SLUGS)[number];
@@ -36,6 +37,7 @@ export const MEMBER_LEGAL_NAV = [
 export const CHURCH_ADMIN_LEGAL_NAV = [
   { slug: "church-agreement", label: "Church Agreement" },
   { slug: "subscriptions", label: "Subscriptions" },
+  { slug: "refunds", label: "Refunds" },
   { slug: "dpa", label: "Data Processing" },
   { slug: "donations", label: "Donations" },
 ] as const;

@@ -245,36 +245,30 @@ export async function provisionWorkspaceInPostgres(
         churchId = church.id;
         joinSlug = church.joinSlug;
 
-        const membershipInsert = tx.insert(churchMemberships).values({
+        await tx.insert(churchMemberships).values({
           organizationId,
           churchId,
           userId: latest.id,
           role: "church_admin",
           status: "active",
         });
-        const websiteInsert = tx.insert(churchWebsites).values({
+        await tx.insert(churchWebsites).values({
           churchId,
           organizationId,
           activeTemplate: "signature",
           siteTitle: workspaceName,
           websiteSetupCompletedAt: null,
         });
-        const subscriptionInsert = organizationCreated
-          ? tx.insert(subscriptions).values({
-              organizationId,
-              planId: "free",
-              status: "incomplete",
-              billingInterval: null,
-              trialStart: null,
-              trialEnd: null,
-            })
-          : Promise.resolve();
-
-        await Promise.all([
-          membershipInsert,
-          websiteInsert,
-          subscriptionInsert,
-        ]);
+        if (organizationCreated) {
+          await tx.insert(subscriptions).values({
+            organizationId,
+            planId: "free",
+            status: "incomplete",
+            billingInterval: null,
+            trialStart: null,
+            trialEnd: null,
+          });
+        }
       }
     }
 

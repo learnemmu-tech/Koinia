@@ -12,9 +12,9 @@ export function DonationRequestNoticeEmail({
   actionUrl: string;
 }) {
   return (
-    <EmailLayout preview={heading} eyebrow="Koinia" title={heading}>
+    <EmailLayout preview={heading} eyebrow="FaithSouls" title={heading}>
       <EmailText>{body}</EmailText>
-      <EmailButton href={actionUrl} label="Open in Koinia" />
+      <EmailButton href={actionUrl} label="Open in FaithSouls" />
     </EmailLayout>
   );
 }

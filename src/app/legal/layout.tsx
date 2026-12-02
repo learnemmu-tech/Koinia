@@ -5,7 +5,7 @@ import { LegalCenterChrome } from "@/components/legal/legal-center-chrome";
 import { resolveLegalAudience } from "@/lib/legal/audience";
 
 export const metadata: Metadata = {
-  title: { default: "Legal Center", template: "%s · Koinia" },
+  title: { default: "Legal Center", template: "%s · FaithSouls" },
 };
 
 export default async function LegalLayout({ children }: { children: React.ReactNode }) {

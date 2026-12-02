@@ -402,7 +402,7 @@ export function DonationSettingsPanel() {
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Direct to church · INR</p>
           <h2 className="mt-0.5 text-lg font-semibold tracking-tight">Donation receiving</h2>
-          <p className="text-muted-foreground">{churchName ?? "Selected church"} · Koinia does not collect or settle gifts</p>
+          <p className="text-muted-foreground">{churchName ?? "Selected church"} · FaithSouls does not collect or settle gifts</p>
         </div>
         <p className="text-xs tabular-nums text-muted-foreground">{readyCount} of 4 ready</p>
       </header>
@@ -654,8 +654,8 @@ export function DonationSettingsPanel() {
                     <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                     <span>
                       {encryptionConfigured
-                        ? "Account details are encrypted at rest. Bank and account ownership have not been independently verified by Koinia."
-                        : "Bank and account ownership have not been independently verified by Koinia."}
+                        ? "Account details are encrypted at rest. Bank and account ownership have not been independently verified by FaithSouls."
+                        : "Bank and account ownership have not been independently verified by FaithSouls."}
                     </span>
                   </p>
                   <AlertDialogFooter>
@@ -747,7 +747,7 @@ export function DonationSettingsPanel() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="font-semibold tracking-tight">Church authorization</h3>
-                  <p className="text-xs text-muted-foreground">The church confirms it may receive into these methods. Koinia does not verify ownership.</p>
+                  <p className="text-xs text-muted-foreground">The church confirms it may receive into these methods. FaithSouls does not verify ownership.</p>
                 </div>
                 <Pill ready={declared} on="Confirmed" off="Needed" />
               </div>

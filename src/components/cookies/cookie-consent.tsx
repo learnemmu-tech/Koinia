@@ -148,7 +148,7 @@ export function CookieConsent({ umamiWebsiteId }: { umamiWebsiteId?: string }) {
           aria-label="Cookie consent"
         >
           <p className="pr-6 text-[13px] leading-5 text-[#F3EBE3]">
-            Essential cookies keep Koinia working. Optional cookies help improve your experience. Choose whether to accept or reject optional cookies, or customize your preferences.
+            Essential cookies keep FaithSouls working. Optional cookies help improve your experience. Choose whether to accept or reject optional cookies, or customize your preferences.
           </p>
           <p className="mt-2 text-[13px] leading-5">
             <a className={linkClass(theme)} href="/legal/cookies">Cookie Policy</a>

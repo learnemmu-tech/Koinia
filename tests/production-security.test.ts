@@ -109,11 +109,13 @@ function walk(dir: string): string[] {
 test("mutating API routes declare an auth boundary", () => {
   const markers = [
     "verifyBearerToken",
+    "from \"@clerk/nextjs/server\"",
     "requireApiUser",
     "requireBillingAdmin",
     "requirePlatformSuperAdmin",
     "CRON_SECRET",
     "verifyRazorpayWebhookSignature",
+    "verifyResendWebhookRequest",
     "PUBLIC_MUTATION",
     "NODE_ENV === \"production\"",
   ];

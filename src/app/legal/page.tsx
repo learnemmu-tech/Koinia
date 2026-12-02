@@ -8,7 +8,7 @@ import { resolveLegalAudience } from "@/lib/legal/audience";
 
 export const metadata: Metadata = {
   title: "Legal Center",
-  description: "Koinia Terms of Service, Privacy Policy, and related documents.",
+  description: "FaithSouls Terms of Service, Privacy Policy, and related documents.",
 };
 
 export default async function LegalCenterPage() {
@@ -23,8 +23,9 @@ export default async function LegalCenterPage() {
     <div className="mx-auto max-w-[760px]">
       <h1 className="font-heading text-4xl font-semibold tracking-tight">Legal Center</h1>
       <p className="mt-4 text-lg leading-8 text-[#3E4C59]">
-        These are Koinia’s platform documents. Each one is a separate text. Church sites use the
-        same documents and return you to the page you came from.
+        These are draft FaithSouls documents for Future Block LLP (FUTURE-BLOCK LLP, LLPIN AAY-6405).
+        They are not approved and are not in effect. Church sites use the same drafts and return you
+        to the page you came from.
       </p>
       <Suspense fallback={null}>
         <LegalIndexList

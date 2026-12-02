@@ -27,6 +27,6 @@ export async function GET(request: Request) {
     recipient: "church",
     currency: "INR",
     disclosure:
-      "You are paying this church directly. Koinia does not receive or settle these funds. A payment reference is not proof of payment until the church verifies it.",
+      "You are paying this church directly. FaithSouls does not receive or settle these funds. A payment reference is not proof of payment until the church verifies it.",
   });
 }

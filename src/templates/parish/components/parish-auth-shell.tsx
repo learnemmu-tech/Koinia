@@ -42,7 +42,7 @@ export function ParishAuthShell({
         <Link href={homeHref} className="parish-auth-brand">
           {logo ? (
             <span className="parish-auth-mark">
-              <Image src={logo} alt="" fill className="object-contain" sizes="36px" />
+              <Image src={logo} alt="" fill unoptimized className="object-contain" sizes="36px" />
             </span>
           ) : null}
           <span>{model.church.name}</span>

@@ -35,7 +35,7 @@ export async function HeritageFooter({ model }: { model: ChurchWebsiteViewModel 
           className="inline-flex items-center gap-3 rounded-sm"
         >
           <span className="relative size-10 shrink-0 overflow-hidden">
-            <Image src={logo} alt="" fill className="object-contain" sizes="40px" />
+            <Image src={logo} alt="" fill unoptimized className="object-contain" sizes="40px" />
           </span>
           <span>
             <span className="heritage-display block text-[1.15rem] leading-none">

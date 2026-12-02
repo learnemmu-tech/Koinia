@@ -21,7 +21,7 @@ export function ParishHeader({ model }: { model: ChurchWebsiteViewModel }) {
         <Link href={homeHref} className="parish-brand" aria-label={model.church.name}>
           {logo ? (
             <span className="parish-brand-mark">
-              <Image src={logo} alt="" fill className="object-contain" sizes="40px" />
+              <Image src={logo} alt="" fill unoptimized className="object-contain" sizes="40px" />
             </span>
           ) : null}
           <span className="parish-brand-name">{model.church.name}</span>

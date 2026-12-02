@@ -26,7 +26,7 @@ import {
 import { getSongArtistLine } from "@/lib/song-firestore";
 import type { WorkspaceType } from "@/types/organization";
 
-import { emailConfig } from "./config";
+import { emailConfig, platformAdminNotificationRecipients } from "./config";
 import { dispatchEmail, EmailService } from "./index";
 import {
   canSendPreferenceEmail,
@@ -119,14 +119,25 @@ function dispatchSuperAdminNotification(
 ): void {
   dispatchEmail(label, async () => {
     const admins = await listPlatformSuperAdminEmailRecipients();
-    const recipients = [
-      ...new Set(admins.map((admin) => admin.email.trim().toLowerCase()).filter(Boolean)),
-    ];
-
-    if (recipients.length > 0) {
-      return EmailService.notifyAdminTo(recipients, payload);
+    const recipients = platformAdminNotificationRecipients(
+      admins.map((admin) => admin.email)
+    );
+    const results = await Promise.allSettled(
+      recipients.map((to) => EmailService.notifyAdminTo(to, payload))
+    );
+    for (const result of results) {
+      if (result.status === "rejected") {
+        console.error("[email] platform admin notification failed", {
+          error: result.reason instanceof Error ? result.reason.message : "unknown",
+        });
+        continue;
+      }
+      if (result.value.success === false) {
+        console.error("[email] platform admin notification unsuccessful", {
+          error: result.value.error ?? "unknown",
+        });
+      }
     }
-    return EmailService.notifyAdmin(payload);
   });
 }
 

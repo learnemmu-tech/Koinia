@@ -43,7 +43,7 @@ export async function HeritageAuthShell({
           </div>
           <Link href={churchWebsitePath(model.church.slug)} className="heritage-auth-brand">
             <span className="heritage-auth-mark">
-              <Image src={logo} alt="" fill className="object-contain" sizes="36px" />
+              <Image src={logo} alt="" fill unoptimized className="object-contain" sizes="36px" />
             </span>
             <span>{model.church.name}</span>
           </Link>

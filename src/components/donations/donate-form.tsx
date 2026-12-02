@@ -334,7 +334,7 @@ export function DonateForm({ campaign }: DonateFormProps) {
           <div className="space-y-3 border-t border-border/60 pt-4">
             <p className="text-sm font-semibold text-foreground">Pay the church directly</p>
             <p className="text-sm text-muted-foreground">
-              Koinia does not receive this donation. Pay the church using one of its methods, then submit your reference. The church must verify it before it counts.
+              FaithSouls does not receive this donation. Pay the church using one of its methods, then submit your reference. The church must verify it before it counts.
             </p>
             {methods.length === 0 ? (
               <p className="text-sm text-muted-foreground">No receiving method is enabled for this campaign.</p>

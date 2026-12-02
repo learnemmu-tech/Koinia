@@ -29,7 +29,7 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
   doc({
     slug: "cookies",
     title: "Cookie Policy",
-    summary: "Draft notice of cookies and similar technologies used by Koinia.",
+    summary: "Draft notice of cookies and similar technologies used by FaithSouls.",
     audience: "public",
     kind: "disclosure",
     draftId: "cookies-draft-2026-11-22",
@@ -52,14 +52,14 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
   doc({
     slug: "subscriptions",
     title: "Subscription and Payment Terms",
-    summary: "Draft terms for Koinia software subscriptions. These are not donation terms.",
+    summary: "Draft terms for FaithSouls software subscriptions. These are not donation terms.",
     audience: "church_customers",
     kind: "contract",
     draftId: "subscriptions-draft-2026-11-22",
     materialChange: true,
     sections: [
       section("separate", "Separate from donations", [
-        "These terms cover the fee a church customer pays Koinia for the software. They do not cover money a donor sends to a church by UPI or bank transfer.",
+        "These terms cover the fee a church customer pays FaithSouls for the software. They do not cover money a donor sends to a church by UPI or bank transfer.",
       ]),
       section("plans", "Plans, price, and currency", [
         "The product lists a 14-day trial and paid plans with monthly and yearly prices in INR. The price the customer is shown at checkout is the price that applies to that subscription. Plan features that the product marks as future positioning are not included merely because they appear in a longer feature list.",
@@ -79,7 +79,7 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
         "Billing history in the product shows payment receipts. Those receipts are not tax invoices while tax registration is not configured.",
       ]),
       section("provider", "Payment provider", [
-        "Razorpay processes the subscription payment between the church customer and the Koinia subscription. Razorpay’s own terms apply to that payment service. Koinia does not use Razorpay, in the reviewed donation code, to settle direct-to-church donations.",
+        "Razorpay processes the subscription payment between the church customer and the FaithSouls subscription. Razorpay’s own terms apply to that payment service. FaithSouls does not use Razorpay, in the reviewed donation code, to settle direct-to-church donations.",
       ]),
     ],
   }),
@@ -93,25 +93,25 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
     materialChange: true,
     sections: [
       section("model", "How donations work", [
-        "A church configures its own receiving method. The methods implemented are UPI QR, UPI ID, and bank transfer. The donor pays that destination directly. Koinia does not receive, hold, or settle the donation funds.",
+        "A church configures its own receiving method. The methods implemented are UPI QR, UPI ID, and bank transfer. The donor pays that destination directly. FaithSouls does not receive, hold, or settle the donation funds.",
       ]),
       section("church", "Church responsibilities", [
         "The church is responsible for the accuracy of the receiving details it publishes, for checking that a payment was actually received, and for any receipt, acknowledgement, or charitable-compliance duty that applies to it.",
-        "A donor acknowledgement stored in the product is a note from the church workflow. It is not a tax invoice issued by Koinia, and the email copy used for donation notes says it is not a tax invoice.",
+        "A donor acknowledgement stored in the product is a note from the church workflow. It is not a tax invoice issued by FaithSouls, and the email copy used for donation notes says it is not a tax invoice.",
       ]),
       section("donor", "Donor responsibilities", [
-        "The donor is responsible for sending money only to the details shown by the church and for keeping the donor’s own payment proof. Entering a donation in Koinia does not move money.",
+        "The donor is responsible for sending money only to the details shown by the church and for keeping the donor’s own payment proof. Entering a donation in FaithSouls does not move money.",
       ]),
       section("status", "Submission and verification", [
         "A donation record can be pending verification, verified, or rejected. Pending means the church has not verified it. Rejected means the church did not accept it. Only the verified state should be shown as verified.",
       ]),
       section("disputes", "Refunds, fees, and tax treatment", [
-        "Questions about a missing or mistaken donation go to the church that published the receiving details and to the donor’s bank or UPI app. Koinia cannot reverse a payment it did not receive.",
-        "Banks and UPI applications may charge their own fees. Koinia does not state those fees.",
-        "Koinia does not state that a donation is tax deductible or eligible for any exemption. That depends on the church’s status and the law, which this product does not certify.",
+        "Questions about a missing or mistaken donation go to the church that published the receiving details and to the donor’s bank or UPI app. FaithSouls cannot reverse a payment it did not receive.",
+        "Banks and UPI applications may charge their own fees. FaithSouls does not state those fees.",
+        "FaithSouls does not state that a donation is tax deductible or eligible for any exemption. That depends on the church’s status and the law, which this product does not certify.",
       ]),
       section("records", "Records", [
-        "The church and Koinia keep the donation record according to the unverified retention schedule and any accounting duty that applies. Deleting a user account does not automatically erase a verified financial record.",
+        "The church and FaithSouls keep the donation record according to the unverified retention schedule and any accounting duty that applies. Deleting a user account does not automatically erase a verified financial record.",
       ]),
     ],
   }),
@@ -125,11 +125,11 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
     materialChange: true,
     sections: [
       section("parties", "Parties", [
-        `This agreement would be between ${UNVERIFIED.legalEntity} and the church customer that creates a workspace. It is not an agreement between Koinia and each member.`,
+        `This agreement would be between ${UNVERIFIED.legalEntity} and the church customer that creates a workspace. It is not an agreement between FaithSouls and each member.`,
       ]),
       section("roles", "Roles", [
-        "The church customer is responsible for its congregation, its administrators, the lawfulness of the information it uploads, and its donation receiving details. Koinia is responsible for providing the software and for processing information only as the product and the Data Processing Agreement describe.",
-        "Counsel must confirm, activity by activity, where the operating entity acts for itself and where it acts on the church’s instructions. This draft does not label Koinia a processor for every category or a controller for every category.",
+        "The church customer is responsible for its congregation, its administrators, the lawfulness of the information it uploads, and its donation receiving details. FaithSouls is responsible for providing the software and for processing information only as the product and the Data Processing Agreement describe.",
+        "Counsel must confirm, activity by activity, where the operating entity acts for itself and where it acts on the church’s instructions. This draft does not label FaithSouls a processor for every category or a controller for every category.",
       ]),
       section("admins", "Administrators", [
         "The church customer must give administrator access only to people authorized to bind it. Administrator duties are described in the administrator responsibilities document.",
@@ -142,17 +142,17 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
   doc({
     slug: "dpa",
     title: "Data Processing Agreement",
-    summary: "Draft processing terms for information Koinia handles for a church.",
+    summary: "Draft processing terms for information FaithSouls handles for a church.",
     audience: "church_customers",
     kind: "contract",
     draftId: "dpa-draft-2026-11-22",
     materialChange: true,
     sections: [
       section("instructions", "Instructions", [
-        "The church customer instructs Koinia to host and display the information the church and its users submit in the workspace, and to apply the church’s settings for membership, content, prayer, and donations.",
+        "The church customer instructs FaithSouls to host and display the information the church and its users submit in the workspace, and to apply the church’s settings for membership, content, prayer, and donations.",
       ]),
       section("confidentiality", "Confidentiality", [
-        "People who operate Koinia may access customer information only to provide, secure, or support the service, or where law requires it.",
+        "People who operate FaithSouls may access customer information only to provide, secure, or support the service, or where law requires it.",
       ]),
       section("measures", "Measures", [
         "Measures that the product actually implements include account authentication, role checks, tenant-scoped queries, and private object storage with signed access where that path is used. The Security Overview lists those controls without claiming a certification.",
@@ -161,10 +161,10 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
         "The subprocessor disclosure names the providers confirmed in the product. A change that adds a material subprocessor for church personal information should be treated as a material change.",
       ]),
       section("assistance", "Rights requests and incidents", [
-        "Koinia will help a church customer respond to a request about information held in that church’s workspace, and will not use the request to reveal another church’s information. Incident cooperation follows the duty counsel identifies. No specific statutory clock is stated in this draft.",
+        "FaithSouls will help a church customer respond to a request about information held in that church’s workspace, and will not use the request to reveal another church’s information. Incident cooperation follows the duty counsel identifies. No specific statutory clock is stated in this draft.",
       ]),
       section("return", "Return and deletion", [
-        "At the end of the service, the church customer may request export of information the product can export. Deletion follows the retention document. Koinia does not promise that backups disappear on the same day.",
+        "At the end of the service, the church customer may request export of information the product can export. Deletion follows the retention document. FaithSouls does not promise that backups disappear on the same day.",
       ]),
       section("audit", "Information rights", [
         "A church customer may ask for a description of the controls that apply to its workspace. This draft does not grant an on-site audit right and does not claim an independent audit report.",
@@ -177,7 +177,7 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
   doc({
     slug: "administrator-responsibilities",
     title: "Church Administrator Responsibilities",
-    summary: "What a church administrator is responsible for inside a Koinia workspace.",
+    summary: "What a church administrator is responsible for inside a FaithSouls workspace.",
     audience: "administrators",
     kind: "appendix",
     draftId: "admin-responsibilities-draft-2026-11-22",
@@ -186,7 +186,7 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
         "Use administrator tools only for the church that authorized you. Do not export or reuse another congregation’s information.",
       ]),
       section("members", "Members", [
-        "Removing a member removes that person from the church. It does not delete their Koinia account. Tell members that administrators can see workspace information according to each feature.",
+        "Removing a member removes that person from the church. It does not delete their FaithSouls account. Tell members that administrators can see workspace information according to each feature.",
       ]),
       section("donations", "Donations", [
         "Publish only receiving details the church is authorized to use. Verify a payment before marking a donation verified. Do not treat a donor submission as proof of payment.",
@@ -199,7 +199,7 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
   doc({
     slug: "subprocessors",
     title: "Subprocessors and Third-Party Services",
-    summary: "Providers confirmed in the Koinia product. This is not a claim that each provider has been contracted in a particular country.",
+    summary: "Providers confirmed in the FaithSouls product. This is not a claim that each provider has been contracted in a particular country.",
     audience: "public",
     kind: "disclosure",
     draftId: "subprocessors-draft-2026-11-22",
@@ -208,14 +208,14 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
         "Clerk — authentication.",
         "PostgreSQL — application database. The hosting vendor for a given deployment is an operational fact and is not stated here.",
         "Amazon S3 — file storage for uploaded objects.",
-        "Razorpay — subscription payments for Koinia plans, not direct-to-church donation settlement.",
+        "Razorpay — subscription payments for FaithSouls plans, not direct-to-church donation settlement.",
         "Resend — transactional email when an API key is configured.",
         "Vercel Analytics — product analytics loaded in the application shell.",
         "Upstash — rate limiting where that code path is used.",
         "Model providers used by Shepherd AI — only when that feature is invoked and a provider key is configured.",
       ]),
       section("not-included", "Not a donation processor", [
-        "UPI applications and banks that a church names are the church’s receiving channel. They are not Koinia subprocessors for holding donation funds, because Koinia does not hold those funds.",
+        "UPI applications and banks that a church names are the church’s receiving channel. They are not FaithSouls subprocessors for holding donation funds, because FaithSouls does not hold those funds.",
       ]),
     ],
   }),
@@ -236,14 +236,14 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
   doc({
     slug: "children",
     title: "Children’s Privacy Notice",
-    summary: "Draft notice. Koinia has not implemented an age check or parental-consent flow.",
+    summary: "Draft notice. FaithSouls has not implemented an age check or parental-consent flow.",
     audience: "public",
     kind: "disclosure",
     draftId: "children-draft-2026-11-22",
     sections: [
       section("status", "Current product behavior", [
         UNVERIFIED.children,
-        "If a church invites a child into a workspace, the church customer is responsible for having any authority the law requires. Koinia does not claim a children’s-consent procedure it does not operate.",
+        "If a church invites a child into a workspace, the church customer is responsible for having any authority the law requires. FaithSouls does not claim a children’s-consent procedure it does not operate.",
       ]),
     ],
   }),
@@ -256,7 +256,7 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
     draftId: "communications-draft-2026-11-22",
     sections: [
       section("operational", "Operational messages", [
-        "Koinia and church workspaces send email for invitations, account events, and features the user or church has turned on. Email preferences on the user record can turn categories on or off. Those preferences are not the same as accepting the Terms.",
+        "FaithSouls and church workspaces send email for invitations, account events, and features the user or church has turned on. Email preferences on the user record can turn categories on or off. Those preferences are not the same as accepting the Terms.",
       ]),
       section("optional", "Optional outreach", [
         "Marketing email and WhatsApp consent are optional, start unset, and are not required to register. Withdrawal is recorded on the consent preference. Delivery of WhatsApp is not a claim that a WhatsApp integration is active unless the product sends that message.",
@@ -276,7 +276,7 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
         "Uploaded files use private object storage and signed URLs where that storage path is implemented. Sessions are the provider’s cookies. Acceptance records do not contain secrets.",
       ]),
       section("not-claimed", "What is not claimed", [
-        "Koinia does not claim end-to-end encryption, zero-knowledge storage, ISO 27001, SOC 2, a completed independent penetration test, or that a breach cannot happen. Encryption at rest is a property of the database and object-storage deployment and is not stated here as a verified certificate.",
+        "FaithSouls does not claim end-to-end encryption, zero-knowledge storage, ISO 27001, SOC 2, a completed independent penetration test, or that a breach cannot happen. Encryption at rest is a property of the database and object-storage deployment and is not stated here as a verified certificate.",
       ]),
     ],
   }),
@@ -293,7 +293,7 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
         "Until a schedule is approved, the operating rule is: keep information while the account or church workspace needs it for the feature, and keep financial, acceptance, and security records while a legal or accounting reason remains.",
       ]),
       section("events", "Specific events", [
-        "An administrator removing a member does not delete the Koinia account. A subscription ending removes paid access according to billing status and does not wipe every member row. Organization deletion follows database foreign keys and can cascade organization-owned content. Offline donation submission creates a record even when no card payment occurs. Backups can remain after a live-row delete.",
+        "An administrator removing a member does not delete the FaithSouls account. A subscription ending removes paid access according to billing status and does not wipe every member row. Organization deletion follows database foreign keys and can cascade organization-owned content. Offline donation submission creates a record even when no card payment occurs. Backups can remain after a live-row delete.",
       ]),
     ],
   }),
@@ -325,6 +325,27 @@ export const MORE_LEGAL_DRAFTS: LegalDocumentDraft[] = [
       section("contact", "Contact", [
         `Write to ${UNVERIFIED.legalEmail}. ${UNVERIFIED.grievanceOfficer} Postal address: ${UNVERIFIED.address}. Telephone: ${UNVERIFIED.phone}.`,
         "A signed-in user may also file a complaint as a privacy request of type complaint. There is no published response deadline until counsel sets one that matches the law in force.",
+      ]),
+    ],
+  }),
+  doc({
+    slug: "refunds",
+    title: "Refund and Cancellation Policy",
+    summary: "Draft. Subscription refunds are reviewed case by case. No refund window is promised.",
+    audience: "public",
+    kind: "public_policy",
+    draftId: "refunds-draft-2026-12-02",
+    sections: [
+      section("subscriptions", "Subscription payments", [
+        "A subscription payment is for access to the selected FaithSouls plan. Plans and prices are shown before purchase. The server accepts a plan id. It does not accept a price from the browser.",
+        "You may ask for a review if a charge was duplicated, continued after a valid cancellation, or did not activate access. Email admin@faithsouls.com with the account email and the transaction reference. Do not send card numbers, CVVs, UPI PINs, or OTPs.",
+        UNVERIFIED.refunds,
+      ]),
+      section("cancellation", "Cancellation", [
+        "Cancel through the billing screen, or email support if that screen is unavailable. Cancellation and a refund of money already paid are separate. Cancellation does not by itself refund a charge that has already succeeded.",
+      ]),
+      section("donations", "Donations", [
+        "Church donation checkout is not available. Those funds are not collected by Future Block LLP. A refund of a gift paid directly to a church is a matter for that church. FaithSouls will not promise to refund money it did not receive.",
       ]),
     ],
   }),

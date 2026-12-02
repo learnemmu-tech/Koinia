@@ -62,7 +62,7 @@ export function LegalDocumentReader(props: Props) {
   return (
     <article className="legal-document">
       <header className="mb-8 max-w-[820px]">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8A5A3B]">Koinia</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8A5A3B]">FaithSouls</p>
         <h1 className="mt-2 font-heading text-4xl font-semibold tracking-tight">{props.title}</h1>
         <p className="mt-3 text-lg leading-8 text-[#3E4C59]">{props.summary}</p>
         <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#5C6B7A]">

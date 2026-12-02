@@ -191,7 +191,7 @@ export async function submitDonationRequest(input: {
   });
   const path = `/dashboard/content?tab=donations&section=requests&request=${created.id}`;
   for (const admin of admins) {
-    await emailSafe(admin.email, "New Donation Request — Koinia", "A new donation request has been submitted for your church. Please sign in to Koinia to review the request.", path);
+    await emailSafe(admin.email, "New Donation Request — FaithSouls", "A new donation request has been submitted for your church. Please sign in to FaithSouls to review the request.", path);
   }
   return { ok: true as const, id: created.id, duplicate: false };
 }

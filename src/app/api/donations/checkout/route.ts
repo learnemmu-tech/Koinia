@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Church donations are paid directly to the church. Use the church's UPI or bank details. Koinia does not collect these funds.",
+            "Church donations are paid directly to the church. Use the church's UPI or bank details. FaithSouls does not collect these funds.",
         },
         { status: 409 }
       );

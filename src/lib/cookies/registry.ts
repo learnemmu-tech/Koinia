@@ -13,7 +13,7 @@ export type CookieInventoryItem = {
 export const COOKIE_INVENTORY: CookieInventoryItem[] = [
   {
     name: "koinia_consent",
-    provider: "Koinia",
+    provider: "FaithSouls",
     purpose: "Stores the visitor's cookie choices and a pseudonymous consent id for this browser on this host.",
     category: "necessary",
     duration: "180 days",
@@ -22,14 +22,14 @@ export const COOKIE_INVENTORY: CookieInventoryItem[] = [
   {
     name: "__session and related Clerk cookies",
     provider: "Clerk",
-    purpose: "Keeps the signed-in session. Names and expiry are set by Clerk, not by Koinia application code.",
+    purpose: "Keeps the signed-in session. Names and expiry are set by Clerk, not by FaithSouls application code.",
     category: "necessary",
     duration: "Set by Clerk",
     consentRequired: false,
   },
   {
     name: "fch_active_church_id",
-    provider: "Koinia",
+    provider: "FaithSouls",
     purpose: "Remembers the church workspace the person selected. The server membership record remains authoritative.",
     category: "necessary",
     duration: "1 year",
@@ -37,7 +37,7 @@ export const COOKIE_INVENTORY: CookieInventoryItem[] = [
   },
   {
     name: "fc_join_slug",
-    provider: "Koinia",
+    provider: "FaithSouls",
     purpose: "Short-lived hint for the church join flow the visitor started.",
     category: "necessary",
     duration: "45 minutes",
@@ -45,7 +45,7 @@ export const COOKIE_INVENTORY: CookieInventoryItem[] = [
   },
   {
     name: "NEXT_LOCALE",
-    provider: "Koinia",
+    provider: "FaithSouls",
     purpose: "Stores the language the visitor selected.",
     category: "preferences",
     duration: "1 year",
@@ -53,7 +53,7 @@ export const COOKIE_INVENTORY: CookieInventoryItem[] = [
   },
   {
     name: "sidebar_state",
-    provider: "Koinia",
+    provider: "FaithSouls",
     purpose: "Remembers whether the signed-in sidebar is open.",
     category: "preferences",
     duration: "Set by the sidebar component",

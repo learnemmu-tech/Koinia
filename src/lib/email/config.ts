@@ -38,11 +38,30 @@ export function resolveIdentity(key: EmailIdentityKey): EmailIdentity {
     VERIFIED_EMAIL_DOMAIN
   );
   if (override && resolved.formatted !== override && resolved.address !== override) {
-    console.error(
+    console.warn(
       `[email] Ignoring ${key} sender override: domain is not ${VERIFIED_EMAIL_DOMAIN}. Using ${resolved.formatted}.`
     );
   }
   return resolved;
+}
+
+/** Platform-admin inboxes for operational alerts such as a new church. */
+export const PLATFORM_ADMIN_NOTIFICATION_RECIPIENTS = [
+  "admin@faithsouls.com",
+  "emmanuel012k@gmail.com",
+] as const;
+
+export function platformAdminNotificationRecipients(
+  additional: Array<string | null | undefined> = []
+): string[] {
+  const recipients = new Map<string, string>();
+  for (const raw of [...PLATFORM_ADMIN_NOTIFICATION_RECIPIENTS, ...additional]) {
+    const email = raw?.trim();
+    if (!email) continue;
+    const key = email.toLowerCase();
+    if (!recipients.has(key)) recipients.set(key, email);
+  }
+  return [...recipients.values()];
 }
 
 export const emailConfig = {

@@ -56,6 +56,7 @@ function WorkspaceAvatar({
           alt=""
           width={32}
           height={32}
+          unoptimized
           className="size-full object-cover"
         />
       </div>
