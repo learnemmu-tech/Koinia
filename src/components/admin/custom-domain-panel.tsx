@@ -233,8 +233,25 @@ export function CustomDomainPanel() {
                   <Badge variant="outline">
                     {domain.httpsStatusLabel ?? "SSL: unknown"}
                   </Badge>
-                  {domain.isPrimary ? <Badge variant="outline">Primary</Badge> : null}
+                  {domain.isPrimary ? (
+                    <Badge variant="outline">Primary</Badge>
+                  ) : (
+                    <Badge variant="outline">Secondary</Badge>
+                  )}
                 </div>
+                {domain.status === "ssl_pending" ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    DNS is in place. The site stays offline until the provider reports the certificate as ready. Use Refresh after SSL is issued.
+                  </p>
+                ) : null}
+                {domain.status === "active" ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    This hostname can serve the church website.
+                    {domain.isPrimary
+                      ? " It is the canonical address."
+                      : " Visitors are redirected to the primary hostname."}
+                  </p>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button

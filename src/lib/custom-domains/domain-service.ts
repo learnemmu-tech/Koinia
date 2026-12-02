@@ -27,6 +27,7 @@ import {
   isRoutableCustomDomainStatus,
   mapProviderToUiStatus,
   nextDisconnectOutcome,
+  pairedHostname,
   parseCachedDomainMapping,
   parseCustomerHostname,
   type CachedDomainMapping,
@@ -156,6 +157,7 @@ async function applySnapshot(
     : mapProviderToUiStatus({
         verified: snapshot.verified,
         misconfigured: snapshot.misconfigured,
+        sslReady: snapshot.sslReady,
       });
   const now = new Date();
   const [updated] = await db
@@ -167,7 +169,7 @@ async function applySnapshot(
       verificationMethod: snapshot.verificationMethod ?? null,
       vercelName: snapshot.name,
       dnsRecords: snapshot.records,
-      lastError: snapshot.error ?? null,
+      lastError: snapshot.error ?? snapshot.detail ?? null,
       verifiedAt: snapshot.verified ? now : null,
       connectedAt: status === "active" ? now : null,
       lastCheckedAt: now,
@@ -209,7 +211,20 @@ export async function listChurchCustomDomains(churchId: string) {
   return rows.map(toPublic);
 }
 
-export async function addChurchCustomDomain(churchId: string, rawHostname: string) {
+type AddChurchCustomDomainResult =
+  | {
+      ok: true;
+      domain: PublicCustomDomain | null;
+      existing: boolean;
+      companionError?: string;
+    }
+  | { ok: false; error: string; status: number };
+
+export async function addChurchCustomDomain(
+  churchId: string,
+  rawHostname: string,
+  options?: { skipPair?: boolean }
+): Promise<AddChurchCustomDomainResult> {
   const parsed = parseCustomerHostname(rawHostname);
   if (!parsed.ok) return { ok: false as const, error: parsed.error, status: 400 };
   if (isRfc2606TestHostname(parsed.hostname)) {
@@ -296,7 +311,7 @@ export async function addChurchCustomDomain(churchId: string, rawHostname: strin
         verificationMethod: snapshot.verificationMethod,
         vercelName: snapshot.name,
         dnsRecords: snapshot.records,
-        lastError: snapshot.error ?? null,
+        lastError: snapshot.error ?? snapshot.detail ?? null,
         lastCheckedAt: new Date(),
       })
       .returning();
@@ -311,7 +326,13 @@ export async function addChurchCustomDomain(churchId: string, rawHostname: strin
       snapshot,
       inserted.isPrimary
     );
-    return { ok: true as const, domain: publicRow, existing: false };
+    let companionError: string | undefined;
+    if (!options?.skipPair) {
+      const sibling = pairedHostname(parsed.hostname);
+      const siblingResult = await addChurchCustomDomain(churchId, sibling, { skipPair: true });
+      if (!siblingResult.ok) companionError = siblingResult.error;
+    }
+    return { ok: true as const, domain: publicRow, existing: false, companionError };
   } catch {
     await removeProjectDomain(parsed.hostname);
     return { ok: false as const, error: "Unable to save the domain.", status: 500 };
@@ -506,5 +527,6 @@ export async function findActiveDomainByHostname(hostname: string) {
     .where(eq(churchCustomDomains.hostname, hostname))
     .limit(1);
   if (!row || row.status !== "active") return null;
-  return row;
+  const primaryHostname = await activePrimaryHostname(row.churchId);
+  return { ...row, primaryHostname };
 }

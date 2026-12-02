@@ -101,7 +101,11 @@ export async function POST(request: Request) {
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
-    return NextResponse.json({ domain: result.domain, existing: result.existing });
+    return NextResponse.json({
+      domain: result.domain,
+      existing: result.existing,
+      companionError: result.companionError ?? null,
+    });
   }
 
   if (!domainId) {

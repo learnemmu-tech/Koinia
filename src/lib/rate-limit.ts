@@ -26,13 +26,15 @@ async function rateLimitByKey(
   key: string,
   prefix: string,
   limit: number,
-  windowMs: number
+  windowMs: number,
+  onLimiterError: "closed" | "open" = "closed"
 ): Promise<{ allowed: boolean; retryAfterMs?: number }> {
   const upstashUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
   const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
   const production = isProductionRuntime();
 
   if (production && (!upstashUrl || !upstashToken)) {
+    if (onLimiterError === "open") return { allowed: true };
     if (isDeployedProduction()) {
       console.error(
         "[rate-limit] UPSTASH_REDIS_REST_URL/TOKEN required in production"
@@ -63,6 +65,7 @@ async function rateLimitByKey(
       };
     } catch (error) {
       console.error("[rate-limit] Upstash error", error);
+      if (onLimiterError === "open") return { allowed: true };
       if (production) {
         return { allowed: false, retryAfterMs: 60_000 };
       }
@@ -189,6 +192,20 @@ export async function rateLimitCookieConsent(
   windowMs = 60 * 60 * 1000
 ): Promise<{ allowed: boolean; retryAfterMs?: number }> {
   return rateLimitByKey(`cookie:${identifier}`, "fch-cookie", limit, windowMs);
+}
+
+export async function rateLimitDomainResolve(
+  identifier: string,
+  limit = 120,
+  windowMs = 60 * 60 * 1000
+): Promise<{ allowed: boolean; retryAfterMs?: number }> {
+  return rateLimitByKey(
+    `domain-resolve:${identifier}`,
+    "fch-domain-resolve",
+    limit,
+    windowMs,
+    "open"
+  );
 }
 
 export async function rateLimitCustomDomain(

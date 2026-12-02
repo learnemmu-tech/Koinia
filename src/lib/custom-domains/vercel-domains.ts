@@ -2,10 +2,13 @@ import "server-only";
 
 import {
   dnsRecordsFromProviderPayload,
+  domainReadinessDetail,
   httpsStatusFromProvider,
   interpretAddProjectDomainHttp,
+  issuedCertificateCoversHostname,
   vercelDomainsMissingConfigMessage,
 } from "./hostname";
+import { probeHostnameTls, sslReadyFromEvidence } from "./tls-readiness";
 
 export type VercelDnsRecord = {
   type: string;
@@ -18,10 +21,12 @@ export type VercelDomainSnapshot = {
   name: string;
   verified: boolean;
   misconfigured: boolean;
-  httpsStatus: "pending" | "unknown";
+  sslReady: boolean;
+  httpsStatus: "pending" | "ready" | "unknown";
   verificationMethod?: string;
   records: VercelDnsRecord[];
   error?: string;
+  detail?: string | null;
   conflict?: boolean;
 };
 
@@ -140,7 +145,7 @@ export async function addProjectDomain(hostname: string): Promise<AddProjectDoma
       ),
     };
   }
-  return { kind: "created", snapshot: snapshotFromPayload(hostname, payload) };
+  return { kind: "created", snapshot: snapshotFromPayload(hostname, payload, false) };
 }
 
 export async function getProjectDomain(hostname: string): Promise<VercelDomainSnapshot> {
@@ -164,12 +169,28 @@ export async function getProjectDomain(hostname: string): Promise<VercelDomainSn
     );
   }
 
-  const merged = {
+  const merged: Record<string, unknown> = {
     ...domainPayload,
     ...configPayload,
     verification: domainPayload.verification ?? configPayload.verification,
   };
-  return snapshotFromPayload(hostname, merged);
+  const verified = merged.verified === true;
+  const misconfigured = merged.misconfigured === true;
+  const attached = domainResult.ok || domainResult.status === 409;
+  const certResult = await vercelFetch(`/v8/certs${teamQuery()}`);
+  const certPayload = (certResult.json ?? {}) as { certs?: unknown };
+  const issuedCertMatch =
+    certResult.ok && issuedCertificateCoversHostname(certPayload.certs, hostname);
+  let probe = null;
+  if (attached && verified && !misconfigured && !issuedCertMatch) {
+    try {
+      probe = await probeHostnameTls(hostname);
+    } catch {
+      probe = { authorized: false, authorizationError: "unavailable" };
+    }
+  }
+  const sslReady = sslReadyFromEvidence({ attached, issuedCertMatch, probe });
+  return snapshotFromPayload(hostname, merged, sslReady);
 }
 
 export async function verifyProjectDomain(hostname: string): Promise<VercelDomainSnapshot> {
@@ -189,7 +210,7 @@ export async function verifyProjectDomain(hostname: string): Promise<VercelDomai
       sanitizeProviderError(payload.error?.message ?? "Verification is not complete yet.");
     return current;
   }
-  return snapshotFromPayload(hostname, payload);
+  return getProjectDomain(hostname);
 }
 
 export async function removeProjectDomain(hostname: string): Promise<{ ok: boolean; error?: string }> {
@@ -212,6 +233,7 @@ function emptySnapshot(name: string, error: string): VercelDomainSnapshot {
     name,
     verified: false,
     misconfigured: true,
+    sslReady: false,
     httpsStatus: "pending",
     records: [],
     error,
@@ -220,7 +242,8 @@ function emptySnapshot(name: string, error: string): VercelDomainSnapshot {
 
 function snapshotFromPayload(
   hostname: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  sslReady: boolean
 ): VercelDomainSnapshot {
   const verified = payload.verified === true;
   const misconfigured = payload.misconfigured === true;
@@ -228,6 +251,10 @@ function snapshotFromPayload(
   const verification = Array.isArray(payload.verification)
     ? payload.verification[0]
     : null;
+  const verificationReason =
+    verification && typeof verification === "object"
+      ? String((verification as { reason?: string }).reason ?? "")
+      : "";
   const method =
     verification && typeof verification === "object"
       ? String((verification as { type?: string }).type ?? "")
@@ -237,8 +264,19 @@ function snapshotFromPayload(
     name: String(payload.name ?? hostname),
     verified,
     misconfigured,
-    httpsStatus: httpsStatusFromProvider({ verified, misconfigured }),
+    httpsStatus: httpsStatusFromProvider({
+      verified,
+      misconfigured,
+      sslReady,
+    }),
+    sslReady,
     verificationMethod: method || undefined,
     records,
+    detail: domainReadinessDetail({
+      verified,
+      misconfigured,
+      sslReady,
+      verificationReason,
+    }),
   };
 }

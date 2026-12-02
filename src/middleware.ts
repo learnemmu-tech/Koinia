@@ -13,11 +13,13 @@ import { isWorkspaceRoute } from "@/lib/dashboard-routes";
 import { churchGroupsRedirectPath } from "@/lib/templates/paths";
 import { lookupActiveCustomDomain } from "@/lib/custom-domains/edge-lookup";
 import {
+  chooseDomainMapping,
   customDomainRewritePath,
   devCustomDomainCacheMapping,
   isPlatformHostname,
   isPlatformOnlyPath,
   lookupDevCustomDomain,
+  parseCachedDomainMapping,
   primaryRedirectLocation,
   requestHostnameFromHeaders,
 } from "@/lib/custom-domains/hostname";
@@ -148,7 +150,27 @@ function requestHostname(req: NextRequest): string {
 function platformOrigin(): string {
   const app = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (app) return app.replace(/\/$/, "");
-  return "https://faithsouls.com";
+    return "https://app.faithsouls.com";
+}
+
+const DOMAIN_RESOLVE_TIMEOUT_MS = 1500;
+
+async function fetchDomainResolve(req: NextRequest, hostname: string): Promise<unknown> {
+  try {
+    const resolveUrl = new URL("/api/custom-domains/resolve", req.url);
+    resolveUrl.searchParams.set("hostname", hostname);
+    const resolved = await fetch(resolveUrl, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(DOMAIN_RESOLVE_TIMEOUT_MS),
+      headers: {
+        "x-forwarded-for": req.headers.get("x-forwarded-for") ?? "",
+      },
+    });
+    if (!resolved.ok) return null;
+    return await resolved.json();
+  } catch {
+    return null;
+  }
 }
 
 export default clerkMiddleware(async (auth, req) => {
@@ -177,8 +199,14 @@ export default clerkMiddleware(async (auth, req) => {
 
     const redisMapping = await lookupActiveCustomDomain(hostname);
     const devLookup = lookupDevCustomDomain(hostname);
-    const mapping =
-      redisMapping ?? (devLookup ? devCustomDomainCacheMapping(devLookup) : null);
+    let fallbackMapping = null;
+    if (!redisMapping && !devLookup) {
+      fallbackMapping = await fetchDomainResolve(req, hostname);
+    }
+    const mapping = chooseDomainMapping(
+      redisMapping ?? (devLookup ? devCustomDomainCacheMapping(devLookup) : null),
+      parseCachedDomainMapping(fallbackMapping, hostname)
+    );
     if (!mapping) {
       const url = req.nextUrl.clone();
       url.pathname = "/domain-unavailable";
@@ -197,7 +225,12 @@ export default clerkMiddleware(async (auth, req) => {
       pathname,
       req.nextUrl.search
     );
-    if (canonicalLocation) {
+    const primaryHost = mapping.primaryHostname;
+    const primaryConfirmed =
+      canonicalLocation && primaryHost
+        ? parseCachedDomainMapping(await fetchDomainResolve(req, primaryHost), primaryHost)
+        : null;
+    if (canonicalLocation && primaryConfirmed) {
       return withTrace(
         NextResponse.redirect(canonicalLocation, 308),
         traceId,

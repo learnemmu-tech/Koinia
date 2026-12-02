@@ -28,6 +28,7 @@ const RESERVED_HOSTS = new Set([
   "::1",
   ...PLATFORM_APEXES,
   ...PLATFORM_APEXES.map((apex) => `www.${apex}`),
+  "app.faithsouls.com",
 ]);
 
 /** First labels that must never be claimed under a platform apex. */
@@ -285,10 +286,134 @@ export function isWwwHostname(hostname: string): boolean {
 export function mapProviderToUiStatus(input: {
   verified: boolean;
   misconfigured: boolean;
+  sslReady?: boolean;
 }): CustomDomainStatus {
-  if (input.verified && !input.misconfigured) return "active";
   if (input.misconfigured) return "pending_dns";
-  return "pending_verification";
+  if (!input.verified) return "pending_verification";
+  if (!input.sslReady) return "ssl_pending";
+  return "active";
+}
+
+/** Admin-facing reason. Does not invent DNS values; records stay on the provider payload. */
+export function domainReadinessDetail(input: {
+  verified: boolean;
+  misconfigured: boolean;
+  sslReady: boolean;
+  verificationReason?: string;
+}): string | null {
+  if (input.misconfigured) {
+    return "DNS is missing or does not match the records returned by the hosting provider.";
+  }
+  if (!input.verified) {
+    const reason = input.verificationReason?.trim();
+    return reason || "Ownership verification is still pending.";
+  }
+  if (!input.sslReady) {
+    return "DNS is verified, but a trusted certificate for this hostname is not ready.";
+  }
+  return null;
+}
+
+export const TLS_PROBE_TIMEOUT_MS = 4000;
+
+export type TlsObservation = {
+  authorized: boolean;
+  authorizationError?: string;
+  timedOut?: boolean;
+  /** Present only for tests. The probe never sends HTTP or follows this status. */
+  httpStatus?: number;
+};
+
+export type TlsProbePlan = {
+  host: string;
+  port: 443;
+  servername: string;
+  rejectUnauthorized: true;
+  followRedirects: false;
+  timeoutMs: number;
+};
+
+/** Connect only to the validated hostname on port 443. No URL, no redirects. */
+export function tlsProbePlan(hostname: string): TlsProbePlan | null {
+  const parsed = parseCustomerHostname(hostname);
+  if (!parsed.ok) return null;
+  return {
+    host: parsed.hostname,
+    port: 443,
+    servername: parsed.hostname,
+    rejectUnauthorized: true,
+    followRedirects: false,
+    timeoutMs: TLS_PROBE_TIMEOUT_MS,
+  };
+}
+
+export function tlsFailureReason(
+  observation: TlsObservation
+): "ready" | "mismatch" | "expired" | "untrusted" | "timeout" | "unavailable" {
+  if (observation.timedOut) return "timeout";
+  if (observation.authorized) return "ready";
+  const code = (observation.authorizationError ?? "").toUpperCase();
+  if (code.includes("ALTNAME") || code.includes("HOSTNAME")) return "mismatch";
+  if (code.includes("EXPIRED")) return "expired";
+  if (
+    code.includes("UNABLE_TO_VERIFY") ||
+    code.includes("SELF_SIGNED") ||
+    code.includes("UNTRUSTED") ||
+    code.includes("CERT_CHAIN")
+  ) {
+    return "untrusted";
+  }
+  return "unavailable";
+}
+
+/**
+ * SSL is ready only for an attached project domain with either a matching
+ * issued certificate or a trusted TLS handshake for that exact hostname.
+ * HTTP status is not consulted. DNS verification alone is not enough.
+ */
+export function sslReadyFromEvidence(input: {
+  attached: boolean;
+  issuedCertMatch: boolean;
+  probe: TlsObservation | null;
+}): boolean {
+  if (!input.attached) return false;
+  if (input.issuedCertMatch) return true;
+  if (!input.probe) return false;
+  return tlsFailureReason(input.probe) === "ready";
+}
+
+/**
+ * True only when a certificate from GET /v8/certs lists this hostname in `cns`
+ * and `expiresAt` is still in the future. DNS `verified` and `misconfigured`
+ * are not certificate evidence.
+ */
+export function issuedCertificateCoversHostname(
+  certs: unknown,
+  hostname: string,
+  now = Date.now()
+): boolean {
+  if (!Array.isArray(certs)) return false;
+  const host = hostname.toLowerCase();
+  for (const cert of certs) {
+    if (!cert || typeof cert !== "object") continue;
+    const row = cert as { cns?: unknown; expiresAt?: unknown };
+    const expires =
+      typeof row.expiresAt === "number" ? row.expiresAt : Number(row.expiresAt);
+    if (!Number.isFinite(expires) || expires <= now) continue;
+    if (!Array.isArray(row.cns)) continue;
+    if (row.cns.some((cn) => typeof cn === "string" && cn.toLowerCase() === host)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function pairedHostname(hostname: string): string {
+  return isWwwHostname(hostname) ? apexHostname(hostname) : wwwHostname(hostname);
+}
+
+export function chooseDomainMapping<T>(primary: T | null, fallback: T | null): T | null {
+  return primary ?? fallback;
 }
 
 export type DomainRoutingDecision =
@@ -540,7 +665,11 @@ export function parseCachedDomainMapping(
   const hostname = validCustomerHostname(row.hostname);
   if (!hostname || hostname !== expectedHost) return null;
   if (typeof row.slug !== "string" || !isValidChurchSlug(row.slug)) return null;
-  if (typeof row.churchId !== "string" || !UUID_RE.test(row.churchId)) return null;
+  let churchId = "";
+  if (row.churchId != null) {
+    if (typeof row.churchId !== "string" || !UUID_RE.test(row.churchId)) return null;
+    churchId = row.churchId;
+  }
   if (row.status !== "active") return null;
 
   let primaryHostname: string | null = null;
@@ -554,7 +683,7 @@ export function parseCachedDomainMapping(
   return {
     hostname,
     slug: row.slug,
-    churchId: row.churchId,
+    churchId,
     status: "active",
     primaryHostname,
   };
@@ -652,16 +781,17 @@ export function nextDisconnectOutcome(input: {
 }
 
 export function httpsStatusLabel(sslStatus: string): string {
-  if (sslStatus === "ready") return "SSL: unknown";
-  if (sslStatus === "configured") return "HTTPS: configured (certificate not independently confirmed)";
-  if (sslStatus === "pending") return "HTTPS: pending";
-  return "SSL: unknown";
+  if (sslStatus === "ready") return "SSL ready";
+  if (sslStatus === "pending") return "SSL pending";
+  return "SSL not confirmed";
 }
 
 export function httpsStatusFromProvider(input: {
   verified: boolean;
   misconfigured: boolean;
-}): "pending" | "unknown" {
+  sslReady?: boolean;
+}): "pending" | "ready" | "unknown" {
+  if (input.sslReady) return "ready";
   if (!input.verified || input.misconfigured) return "pending";
   return "unknown";
 }

@@ -16,8 +16,13 @@ import {
   dnsInstructionHost,
   dnsRecordsFromProviderPayload,
   domainOwnedByChurch,
+  domainReadinessDetail,
   httpsStatusFromProvider,
+  sslReadyFromEvidence,
+  tlsFailureReason,
+  tlsProbePlan,
   httpsStatusLabel,
+  issuedCertificateCoversHostname,
   interpretAddProjectDomainHttp,
   isPlatformHostname,
   isPlatformOnlyPath,
@@ -27,6 +32,8 @@ import {
   isRoutableCustomDomainStatus,
   mapProviderToUiStatus,
   nextDisconnectOutcome,
+  pairedHostname,
+  chooseDomainMapping,
   parseCachedDomainMapping,
   parseCustomerHostname,
   publicChurchDomainStorageError,
@@ -117,6 +124,10 @@ test("only verified, configured domains become active for routing", () => {
   );
   assert.equal(
     mapProviderToUiStatus({ verified: true, misconfigured: false }),
+    "ssl_pending"
+  );
+  assert.equal(
+    mapProviderToUiStatus({ verified: true, misconfigured: false, sslReady: true }),
     "active"
   );
 });
@@ -307,12 +318,113 @@ test("invalid primary hostname cannot redirect", () => {
   );
 });
 
-test("HTTPS labels never claim SSL ready", () => {
+test("SSL ready is labeled only when an unexpired issued certificate covers the hostname", () => {
+  const now = 1_700_000_000_000;
   assert.equal(httpsStatusFromProvider({ verified: true, misconfigured: false }), "unknown");
+  assert.equal(httpsStatusFromProvider({ verified: true, misconfigured: false, sslReady: true }), "ready");
   assert.equal(httpsStatusFromProvider({ verified: false, misconfigured: true }), "pending");
-  assert.equal(httpsStatusLabel("ready"), "SSL: unknown");
-  assert.equal(httpsStatusLabel("unknown"), "SSL: unknown");
-  assert.doesNotMatch(httpsStatusLabel("ready"), /ready/i);
+  assert.equal(httpsStatusLabel("ready"), "SSL ready");
+  assert.equal(httpsStatusLabel("unknown"), "SSL not confirmed");
+  assert.equal(httpsStatusLabel("pending"), "SSL pending");
+  assert.equal(
+    issuedCertificateCoversHostname(
+      [{ cns: ["GraceChurch.com"], expiresAt: now + 1000 }],
+      "gracechurch.com",
+      now
+    ),
+    true
+  );
+  assert.equal(
+    issuedCertificateCoversHostname(
+      [{ cns: ["gracechurch.com"], expiresAt: now }],
+      "gracechurch.com",
+      now
+    ),
+    false
+  );
+  assert.equal(
+    issuedCertificateCoversHostname(
+      [{ cns: ["www.gracechurch.com"], expiresAt: now + 1000 }],
+      "gracechurch.com",
+      now
+    ),
+    false
+  );
+  assert.equal(mapProviderToUiStatus({ verified: true, misconfigured: false }), "ssl_pending");
+  assert.equal(
+    domainReadinessDetail({
+      verified: true,
+      misconfigured: false,
+      sslReady: false,
+    }),
+    "DNS is verified, but a trusted certificate for this hostname is not ready."
+  );
+  assert.match(
+    domainReadinessDetail({
+      verified: false,
+      misconfigured: true,
+      sslReady: false,
+    }) ?? "",
+    /DNS/
+  );
+});
+
+test("TLS readiness requires an attached domain and a trusted handshake for that hostname", () => {
+  const plan = tlsProbePlan("gracechurch.com");
+  assert.equal(plan?.host, "gracechurch.com");
+  assert.equal(plan?.servername, "gracechurch.com");
+  assert.equal(plan?.port, 443);
+  assert.equal(plan?.rejectUnauthorized, true);
+  assert.equal(plan?.followRedirects, false);
+  assert.equal(tlsProbePlan("https://evil.example/path"), null);
+  assert.equal(tlsProbePlan("127.0.0.1"), null);
+
+  assert.equal(
+    sslReadyFromEvidence({
+      attached: true,
+      issuedCertMatch: false,
+      probe: { authorized: true, httpStatus: 404 },
+    }),
+    true
+  );
+  assert.equal(tlsFailureReason({ authorized: true, httpStatus: 404 }), "ready");
+  assert.equal(
+    tlsFailureReason({ authorized: false, authorizationError: "ERR_TLS_CERT_ALTNAME_INVALID" }),
+    "mismatch"
+  );
+  assert.equal(
+    tlsFailureReason({ authorized: false, authorizationError: "CERT_HAS_EXPIRED" }),
+    "expired"
+  );
+  assert.equal(
+    tlsFailureReason({ authorized: false, authorizationError: "SELF_SIGNED_CERT_IN_CHAIN" }),
+    "untrusted"
+  );
+  assert.equal(tlsFailureReason({ authorized: false, timedOut: true }), "timeout");
+  assert.equal(
+    sslReadyFromEvidence({
+      attached: true,
+      issuedCertMatch: false,
+      probe: { authorized: false, authorizationError: "CERT_HAS_EXPIRED" },
+    }),
+    false
+  );
+  assert.equal(
+    sslReadyFromEvidence({
+      attached: false,
+      issuedCertMatch: false,
+      probe: { authorized: true },
+    }),
+    false
+  );
+  assert.equal(
+    sslReadyFromEvidence({ attached: true, issuedCertMatch: false, probe: null }),
+    false
+  );
+  assert.equal(
+    mapProviderToUiStatus({ verified: true, misconfigured: false, sslReady: false }),
+    "ssl_pending"
+  );
 });
 
 const DEV_MAP = "revivechurch.test:revive-church,emmanuelchurch.test:emmanuel-church";
@@ -529,3 +641,72 @@ test("dev simulated hostname uses Host and cannot follow x-forwarded-host", () =
     null
   );
 });
+
+test("app.faithsouls.com is a platform host and cannot be a church domain", () => {
+  assert.equal(isPlatformHostname("app.faithsouls.com"), true);
+  assert.equal(isReservedHostname("app.faithsouls.com"), true);
+  assert.equal(isPlatformHostname("faithsouls.com"), true);
+  assert.equal(parseCustomerHostname("app.faithsouls.com").ok, false);
+});
+
+test("apex and www are a pair and the secondary redirects only to an active primary", () => {
+  assert.equal(pairedHostname("gracechurch.com"), "www.gracechurch.com");
+  assert.equal(pairedHostname("www.gracechurch.com"), "gracechurch.com");
+  const secondary = {
+    hostname: "www.gracechurch.com",
+    slug: "grace",
+    churchId: CHURCH_A,
+    status: "active" as const,
+    primaryHostname: "gracechurch.com",
+  };
+  assert.equal(
+    primaryRedirectLocation(secondary, "www.gracechurch.com", "/visit", "?x=1"),
+    "https://gracechurch.com/visit?x=1"
+  );
+  assert.equal(
+    primaryRedirectLocation({ ...secondary, primaryHostname: null }, "www.gracechurch.com", "/", ""),
+    null
+  );
+});
+
+test("a public resolve payload can route without a church id", () => {
+  const parsed = parseCachedDomainMapping(
+    {
+      hostname: "gracechurch.com",
+      slug: "grace",
+      status: "active",
+      primaryHostname: "gracechurch.com",
+    },
+    "gracechurch.com"
+  );
+  assert.equal(parsed?.slug, "grace");
+  assert.equal(parsed?.churchId, "");
+  assert.equal(
+    parseCachedDomainMapping(
+      {
+        hostname: "gracechurch.com",
+        slug: "grace",
+        churchId: "not-a-uuid",
+        status: "active",
+        primaryHostname: null,
+      },
+      "gracechurch.com"
+    ),
+    null
+  );
+});
+
+test("a cache miss can use a validated fallback and an unknown host stays unmapped", () => {
+  const active = {
+    hostname: "gracechurch.com",
+    slug: "grace",
+    churchId: CHURCH_A,
+    status: "active" as const,
+    primaryHostname: "gracechurch.com",
+  };
+  assert.equal(chooseDomainMapping(null, active)?.slug, "grace");
+  assert.equal(chooseDomainMapping(active, null)?.hostname, "gracechurch.com");
+  assert.equal(chooseDomainMapping(null, null), null);
+  assert.equal(parseCachedDomainMapping({ ...active, status: "ssl_pending" }, "gracechurch.com"), null);
+});
+
