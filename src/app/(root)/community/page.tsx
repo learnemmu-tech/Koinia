@@ -15,7 +15,7 @@ import { userCanManageChurch } from "@/lib/postgres/session";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Community",
-  description: "Church-wide conversation and groups on FaithConnectHub.",
+  description: "Church-wide conversation and groups on FaithSouls.",
   path: "/community",
 });
 

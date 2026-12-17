@@ -16,7 +16,7 @@ export const revalidate = 60;
 export const metadata: Metadata = buildPageMetadata({
   title: "Worship Songs & Lyrics",
   description:
-    "Browse Christian worship songs and lyrics on FaithConnectHub. Listen, sing, and grow in faith with Telugu and English worship music.",
+    "Browse Christian worship songs and lyrics on FaithSouls. Listen, sing, and grow in faith with Telugu and English worship music.",
   path: "/songs",
   keywords: [
     "worship songs",

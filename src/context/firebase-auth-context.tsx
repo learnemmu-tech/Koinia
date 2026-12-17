@@ -6,6 +6,7 @@ import { useAuth, useUser } from "@clerk/nextjs";
 import {
   clearUserCache,
   readUserCache,
+  USER_PROFILE_SYNC_MAX_AGE_MS,
   writeUserCache,
 } from "@/lib/auth/user-cache";
 import { setAuthSession } from "@/lib/auth/set-auth-session";
@@ -228,6 +229,9 @@ export function FirebaseAuthProvider({
       });
       setProfileReady(true);
       setLoading(false);
+      if (Date.now() - cached.cachedAt < USER_PROFILE_SYNC_MAX_AGE_MS) {
+        return;
+      }
     } else {
       setProfileReady(false);
       setLoading(true);

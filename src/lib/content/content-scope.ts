@@ -117,7 +117,7 @@ export function contentCacheKey(query: ContentQueryInput): string {
   return "empty";
 }
 
-/** Content types intentionally shown on the public FaithConnectHub showcase. */
+/** Content types intentionally shown on the public FaithSouls showcase. */
 export const PLATFORM_PUBLIC_SHOWCASE_TYPES = [
   "songs",
   "sermons",

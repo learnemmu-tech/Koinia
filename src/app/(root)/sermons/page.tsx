@@ -16,7 +16,7 @@ export const revalidate = 60;
 export const metadata: Metadata = buildPageMetadata({
   title: "Sermons & Biblical Teachings",
   description:
-    "Watch and read sermons and biblical teachings on FaithConnectHub. Messages to strengthen faith and deepen your walk with God.",
+    "Watch and read sermons and biblical teachings on FaithSouls. Messages to strengthen faith and deepen your walk with God.",
   path: "/sermons",
   keywords: ["Christian sermons", "biblical teaching", "sermon archive", "faith messages"],
 });

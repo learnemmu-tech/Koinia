@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { siteConfig } from "@/config/site";
 import { firebaseAuth } from "@/lib/firebase-auth-service";
 import { cn } from "@/lib/utils";
-import type { PlanId } from "@/types/subscription";
+import type { BillingInterval, PlanId } from "@/types/subscription";
 
 declare global {
   interface Window {
@@ -37,6 +38,7 @@ type RazorpayPaymentFailedResponse = {
 
 type RazorpaySubscriptionButtonProps = {
   planId: Extract<PlanId, "starter" | "professional">;
+  billingInterval?: BillingInterval;
   label?: string;
   className?: string;
   onComplete?: () => void;
@@ -114,6 +116,7 @@ async function loadRazorpayScript(): Promise<boolean> {
 
 export function RazorpaySubscriptionButton({
   planId,
+  billingInterval = "monthly",
   label = "Start Subscription",
   className,
   onComplete,
@@ -130,7 +133,7 @@ export function RazorpaySubscriptionButton({
     setLoading(true);
     try {
       const token = await user.getIdToken();
-      const requestStorageKey = `fch-sub-checkout:${planId}`;
+      const requestStorageKey = `fch-sub-checkout:${planId}:${billingInterval}`;
       let requestId: string | null = null;
       try {
         requestId = sessionStorage.getItem(requestStorageKey);
@@ -147,7 +150,7 @@ export function RazorpaySubscriptionButton({
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ planId, requestId }),
+        body: JSON.stringify({ planId, billingInterval, requestId }),
       });
       const data = (await response.json()) as CreateResponse;
       if (!response.ok) throw new Error(data.error ?? "Unable to start subscription.");
@@ -223,8 +226,8 @@ export function RazorpaySubscriptionButton({
         const razorpay = new window.Razorpay!({
           key: data.key,
           subscription_id: data.subscriptionId,
-          name: "FaithConnectHub",
-          description: `${planId === "starter" ? "Starter" : "Pro"} subscription`,
+          name: siteConfig.name,
+          description: `${planId === "starter" ? "Starter" : "Pro"} ${billingInterval} subscription`,
           prefill: {
             name: data.prefill?.name || user.displayName || undefined,
             email: data.prefill?.email || user.email || undefined,
@@ -232,6 +235,7 @@ export function RazorpaySubscriptionButton({
           },
           notes: {
             planId,
+            billingInterval,
           },
           theme: { color: "#1f6f78" },
           handler: async (checkoutResponse: {

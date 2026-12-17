@@ -389,7 +389,7 @@ export function ChurchOnboardingForm() {
 
         title="Create Your Workspace"
 
-        description="Choose how your ministry will be organized on FaithConnectHub."
+        description="Choose how your ministry will be organized on FaithSouls."
 
       >
 

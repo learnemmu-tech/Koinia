@@ -6,7 +6,7 @@ import { buildNoIndexMetadata } from "@/lib/seo";
 
 export const metadata = buildNoIndexMetadata(
   "SuperAdmin",
-  "FaithConnectHub platform administration console."
+  "FaithSouls platform administration console."
 );
 
 export default async function SuperAdminLayout({

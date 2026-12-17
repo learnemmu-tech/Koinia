@@ -7,7 +7,7 @@ type AuthLightShellProps = {
 };
 
 /**
- * Forces FaithConnectHub light authentication appearance for this route tree.
+ * Forces FaithSouls light authentication appearance for this route tree.
  * Nested forcedTheme keeps Sign In / Sign Up light even if the user previously
  * selected dark (or system→dark) in the main app ThemeProvider.
  */

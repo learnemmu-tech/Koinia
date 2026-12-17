@@ -11,6 +11,7 @@ import type { ContentQueryInput } from "@/lib/content/content-scope";
 import {
   contentCacheKey,
   recordMatchesContentQuery,
+  resolveContentQuery,
 } from "@/lib/content/content-scope";
 
 const REVALIDATE_SECONDS = 60;
@@ -43,10 +44,21 @@ export const getEventByIdCached = cache(
     return unstable_cache(
       async () => {
         const event = await getEventById(eventId);
-        if (!recordMatchesContentQuery(event, query)) {
-          return null;
+        if (!event) return null;
+        if (recordMatchesContentQuery(event, query)) {
+          return event;
         }
-        return event;
+        if (event.status !== "published") return null;
+        const resolved = resolveContentQuery(query);
+        if (resolved.kind !== "tenant") return null;
+        const { churchHasAcceptedEventInvitation } = await import(
+          "@/lib/postgres/event-invitations"
+        );
+        const accepted = await churchHasAcceptedEventInvitation(
+          resolved.churchId,
+          eventId
+        );
+        return accepted ? event : null;
       },
       ["event-by-id", key, eventId],
       {

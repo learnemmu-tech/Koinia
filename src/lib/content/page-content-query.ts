@@ -19,7 +19,7 @@ import {
 
 export type PageContentContext = {
   contentQuery: ContentQueryInput;
-  /** True when the page should load FaithConnectHub platform showcase content. */
+  /** True when the page should load FaithSouls platform showcase content. */
   isPlatformPublic: boolean;
   /** Trusted tenant scope when authenticated tenant content is shown. */
   tenantScope: TenantScope | null;

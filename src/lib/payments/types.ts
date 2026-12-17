@@ -29,6 +29,8 @@ export type VerifiedPaymentEvent = {
   amount: number;
   currency: DonationCurrency;
   status: "completed" | "failed" | "cancelled";
+  /** Razorpay order id bound to the pending donation, when present. */
+  orderId?: string;
 };
 
 export interface PaymentProvider {

@@ -6,6 +6,7 @@ import { ArrowRight, Heart, Loader2, Lock } from "lucide-react";
 import { useForm, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
 
+import { siteConfig } from "@/config/site";
 import type { FirebaseDonationCampaign } from "@/types/firebase-donation";
 import { SUGGESTED_DONATION_AMOUNTS_INR } from "@/types/firebase-donation";
 
@@ -141,7 +142,7 @@ export function DonateForm({ campaign }: DonateFormProps) {
         key: data.publicKey,
         amount: Math.round(data.amount * 100),
         currency: data.currency,
-        name: "FaithConnectHub",
+        name: siteConfig.name,
         description: data.campaignTitle,
         order_id: data.orderId,
         prefill: {

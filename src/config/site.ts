@@ -1,16 +1,21 @@
 export const DEFAULT_SONG_COVER = "/images/default-cover.png";
 
+/** Application origin. Marketing pages use MARKETING_ORIGIN instead. */
+const APP_ORIGIN = (
+  process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://app.faithsouls.com"
+).replace(/\/+$/, "");
+
 export const siteConfig = {
-  name: "FaithConnectHub",
-  url: "https://faithconnecthub.com/",
+  name: "FaithSouls",
+  url: APP_ORIGIN,
   description:
-    "FaithConnectHub is a Christian worship and ministry platform for songs, sermons, articles, prayer requests, events, and donations.",
+    "FaithSouls is a church platform for church websites, songs, sermons, articles, prayer requests, events, and community.",
   image: "/icons/shepherd-ai.webp",
   icon: "/icons/shepherd-ai-fallback.png",
   appleIcon: "/icons/shepherd-ai-fallback.png",
 
   ministry: {
-    title: "FaithConnectHub",
+    title: "FaithSouls",
     author: "Emmanuel",
   },
 
@@ -20,9 +25,9 @@ export const siteConfig = {
   },
 
   author: {
-    name: "FaithConnectHub",
-    url: "https://www.youtube.com  ",
-    email: "emmanuel012k@gmail.com",
+    name: "FaithSouls",
+    url: "",
+    email: "admin@faithsouls.com",
     x: "",
   },
 

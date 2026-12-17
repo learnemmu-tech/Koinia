@@ -94,7 +94,7 @@ export function PhysicalOrderForm({ book }: { book: BookRecord }) {
             {t("orderReceived")}
           </p>
           <h1 className="mt-1 font-heading text-xl font-semibold tracking-tight">
-            {t("paymentPending")}
+            {t("unpaidRequestTitle")}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {t("orderSavedPending")}
@@ -120,7 +120,7 @@ export function PhysicalOrderForm({ book }: { book: BookRecord }) {
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{t("payment")}</dt>
-              <dd className="capitalize">{order.paymentStatus}</dd>
+              <dd>{t("unpaidRequestLabel")}</dd>
             </div>
           </dl>
         </div>
@@ -320,7 +320,7 @@ export function PhysicalOrderForm({ book }: { book: BookRecord }) {
 
           <div className="flex flex-col gap-2">
             <Button type="submit" size="sm" className="h-9" disabled={submitting}>
-              {submitting ? t("placingOrder") : t("placeOrderPending")}
+              {submitting ? t("placingOrder") : t("submitUnpaidRequest")}
             </Button>
             <Button type="button" variant="outline" size="sm" className="h-9" asChild>
               <Link href={`/books/${book.id}`}>{tc("cancel")}</Link>

@@ -319,7 +319,7 @@ export function SuperAdminPlatformContentTable({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmRow ? `“${displayTitle(confirmRow)}” ` : ""}
-              will be permanently removed from the public FaithConnectHub
+              will be permanently removed from the public FaithSouls
               showcase, along with its uploaded media. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>

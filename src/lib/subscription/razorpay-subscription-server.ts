@@ -18,7 +18,6 @@ import {
   fetchRazorpaySubscription,
   fetchRazorpaySubscriptionInvoices,
   getPlanIdFromRazorpayPlanId,
-  getRazorpayPlanId,
   mapRazorpayPeriodDate,
   type RazorpayInvoiceResponse,
 } from "@/lib/payments/razorpay-subscriptions";
@@ -426,12 +425,16 @@ async function getCreatingCheckoutAttemptForOrganization(organizationId: string)
 }
 
 async function billingIntervalForPlan(planId: string) {
-  try {
-    const plan = await fetchRazorpayPlan(planId);
-    return billingIntervalFromPeriod(plan.period);
-  } catch {
-    return "monthly" as const;
+  const id = planId.trim();
+  if (!id) {
+    throw new Error("Unable to determine billing interval: Razorpay plan id is missing.");
   }
+  const plan = await fetchRazorpayPlan(id);
+  const period = plan.period?.trim();
+  if (!period) {
+    throw new Error("Unable to determine billing interval: Razorpay plan period is missing.");
+  }
+  return billingIntervalFromPeriod(period);
 }
 
 async function confirmedSubscription(subscription: RazorpaySubscriptionResponse): Promise<{
@@ -584,7 +587,7 @@ async function fetchUntilSettled(
     const fetched = await fetchRazorpaySubscription(subscriptionId);
     last = {
       ...fetched,
-      plan_id: fetched.plan_id || getRazorpayPlanId(planId),
+      plan_id: fetched.plan_id,
     };
     const confirmed = await confirmedSubscription(last);
     if (grantsPaidAccess(confirmed.subscription, confirmed.hasPaidCharge)) {
@@ -784,12 +787,14 @@ export async function applyRazorpaySubscriptionEvent(
         ? Boolean(currentEnd && currentEnd.getTime() > Date.now() && !endedAt)
         : Boolean(subscription.change_scheduled_at));
 
+  const billingInterval = await billingIntervalForPlan(effective.plan_id);
+
   await db
     .update(subscriptions)
     .set({
       planId,
       status: localStatus,
-      billingInterval: await billingIntervalForPlan(effective.plan_id),
+      billingInterval,
       provider: "razorpay",
       providerStatus: effective.status,
       razorpayPlanId: effective.plan_id,
@@ -816,7 +821,7 @@ export async function applyRazorpaySubscriptionEvent(
         organizationId: row.organizationId,
         invoices: confirmed.invoices,
         planId,
-        billingInterval: await billingIntervalForPlan(effective.plan_id),
+        billingInterval,
         subscriptionId: effective.id,
         status: localStatus,
         nextBillingDate: currentEnd ?? row.currentPeriodEnd,

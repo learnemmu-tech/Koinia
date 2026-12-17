@@ -11,7 +11,7 @@ import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildPageMetadata({
   title: "Terms of Service",
   description:
-    "Terms of Service for FaithConnectHub. Read the terms governing your use of our Christian worship and ministry platform.",
+    "Terms of Service for FaithSouls. Read the terms governing your use of our Christian worship and ministry platform.",
   path: "/terms",
   keywords: ["terms of service", "user agreement", "platform terms", "acceptable use"],
 });
@@ -32,7 +32,7 @@ const sections: LegalSection[] = [
     title: "Acceptable Use",
     icon: "✓",
     paragraphs: [
-      "You agree to use FaithConnectHub only for lawful purposes and in a manner consistent with Christian values and community standards. You must not:",
+      "You agree to use FaithSouls only for lawful purposes and in a manner consistent with Christian values and community standards. You must not:",
     ],
     list: [
       "Use the Platform to harass, abuse, threaten, or harm others",
@@ -51,7 +51,7 @@ const sections: LegalSection[] = [
     title: "User Responsibilities",
     icon: "👤",
     paragraphs: [
-      "As a user of FaithConnectHub, you are responsible for:",
+      "As a user of FaithSouls, you are responsible for:",
     ],
     list: [
       "Maintaining the confidentiality of your account credentials",
@@ -68,11 +68,11 @@ const sections: LegalSection[] = [
     title: "Content Ownership",
     icon: "©",
     paragraphs: [
-      "FaithConnectHub respects intellectual property rights and expects users to do the same.",
+      "FaithSouls respects intellectual property rights and expects users to do the same.",
     ],
     list: [
-      "Platform Content: Songs, sermons, articles, events, and other materials published by FaithConnectHub or authorized ministries remain the property of their respective owners. You may not copy, reproduce, distribute, or create derivative works without proper authorization.",
-      "User Submissions: By submitting prayer requests, comments, or other content, you grant FaithConnectHub a non-exclusive, royalty-free license to display, store, and distribute that content on the Platform for ministry and community purposes.",
+      "Platform Content: Songs, sermons, articles, events, and other materials published by FaithSouls or authorized ministries remain the property of their respective owners. You may not copy, reproduce, distribute, or create derivative works without proper authorization.",
+      "User Submissions: By submitting prayer requests, comments, or other content, you grant FaithSouls a non-exclusive, royalty-free license to display, store, and distribute that content on the Platform for ministry and community purposes.",
       "Your Responsibility: You represent that you have the right to submit any content you provide and that your submissions do not infringe third-party rights.",
       "Takedown: We may remove content that violates these Terms, infringes intellectual property, or is otherwise inappropriate at our discretion.",
     ],
@@ -81,14 +81,14 @@ const sections: LegalSection[] = [
     title: "Prayer Requests",
     icon: "🙏",
     paragraphs: [
-      "FaithConnectHub provides prayer request features to encourage intercession and community support. By submitting a prayer request, you acknowledge that:",
+      "FaithSouls provides prayer request features to encourage intercession and community support. By submitting a prayer request, you acknowledge that:",
     ],
     list: [
       "Approved requests may be visible to other Platform users",
       "You should not include information you are not comfortable sharing publicly",
       "Prayer requests are shared for spiritual encouragement and are not confidential pastoral counseling",
       "Ministry administrators may review, approve, decline, or remove requests at their discretion",
-      "FaithConnectHub does not guarantee that every request will receive a response or specific outcome",
+      "FaithSouls does not guarantee that every request will receive a response or specific outcome",
     ],
     footer:
       "Submit prayer requests with sincerity and respect for the privacy and dignity of others.",
@@ -97,12 +97,12 @@ const sections: LegalSection[] = [
     title: "Donations",
     icon: "💝",
     paragraphs: [
-      "FaithConnectHub may facilitate donation campaigns on behalf of ministries and Christian organizations. By making a donation, you agree that:",
+      "FaithSouls may facilitate donation campaigns on behalf of ministries and Christian organizations. By making a donation, you agree that:",
     ],
     list: [
       "Donations are voluntary and generally non-refundable unless required by law or stated campaign terms",
       "Payment processing is handled by third-party providers subject to their terms",
-      "FaithConnectHub is not responsible for how recipient ministries use funds beyond stated campaign purposes",
+      "FaithSouls is not responsible for how recipient ministries use funds beyond stated campaign purposes",
       "Tax deductibility of donations depends on the status of the receiving organization and applicable law; consult a tax professional",
       "You will provide accurate donor information for receipt and record-keeping purposes",
     ],
@@ -129,7 +129,7 @@ const sections: LegalSection[] = [
     title: "Platform Availability",
     icon: "⚡",
     paragraphs: [
-      "We strive to keep FaithConnectHub available and reliable, but we do not guarantee uninterrupted or error-free operation. The Platform may be temporarily unavailable due to:",
+      "We strive to keep FaithSouls available and reliable, but we do not guarantee uninterrupted or error-free operation. The Platform may be temporarily unavailable due to:",
     ],
     list: [
       "Scheduled maintenance and updates",
@@ -155,7 +155,7 @@ const sections: LegalSection[] = [
     title: "Account Suspension",
     icon: "🚫",
     paragraphs: [
-      "We may suspend or terminate your access to FaithConnectHub, with or without notice, if we reasonably believe that you have:",
+      "We may suspend or terminate your access to FaithSouls, with or without notice, if we reasonably believe that you have:",
     ],
     list: [
       "Violated these Terms or our Privacy Policy",
@@ -172,7 +172,7 @@ const sections: LegalSection[] = [
     icon: "📝",
     paragraphs: [
       'We may revise these Terms from time to time. When we make material changes, we will update the "Last Updated" date at the top of this page and may provide notice through the Platform or by email.',
-      "Your continued use of FaithConnectHub after updated Terms take effect constitutes your acceptance of the revised Terms. If you do not agree to the updated Terms, you must stop using the Platform.",
+      "Your continued use of FaithSouls after updated Terms take effect constitutes your acceptance of the revised Terms. If you do not agree to the updated Terms, you must stop using the Platform.",
     ],
   },
   {
@@ -207,7 +207,7 @@ export default function TermsPage() {
       />
       <LegalDocumentPage
       title="Terms of Service"
-      description="The terms and conditions governing your use of FaithConnectHub, our Christian worship and ministry platform."
+      description="The terms and conditions governing your use of FaithSouls, our Christian worship and ministry platform."
       headerIcon="📜"
       effectiveDate={EFFECTIVE_DATE}
       lastUpdated={EFFECTIVE_DATE}

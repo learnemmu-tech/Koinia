@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!book || book.status !== "published" || book.visibility !== "public") {
     return buildPageMetadata({
       title: "Book",
-      description: "Christian book on FaithConnectHub.",
+      description: "Christian book on FaithSouls.",
       path: `/books/${id}`,
       noIndex: true,
     });

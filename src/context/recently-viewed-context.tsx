@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
   FirebaseRecentlyViewed,
@@ -13,6 +14,10 @@ import {
   recordRecentlyViewed,
 } from "@/lib/recently-viewed-mutations";
 import { fetchUserRecentlyViewed } from "@/lib/recently-viewed-queries";
+import {
+  QUERY_GC_TIME,
+  QUERY_STALE_TIME,
+} from "@/lib/react-query-config";
 
 type RecentlyViewedContextValue = {
   recentlyViewed: FirebaseRecentlyViewed[];
@@ -24,71 +29,52 @@ type RecentlyViewedContextValue = {
 const RecentlyViewedContext =
   React.createContext<RecentlyViewedContextValue | null>(null);
 
+function recentlyViewedQueryKey(uid: string) {
+  return ["user-recently-viewed", uid] as const;
+}
+
 export function RecentlyViewedProvider({ children }: React.PropsWithChildren) {
   const { user } = useFirebaseAuth();
-  const [recentlyViewed, setRecentlyViewed] = React.useState<
-    FirebaseRecentlyViewed[]
-  >([]);
-  const [loading, setLoading] = React.useState(true);
+  const queryClient = useQueryClient();
+  const uid = user?.uid;
 
-  React.useEffect(() => {
-    if (!user?.uid) {
-      setRecentlyViewed([]);
-      setLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    setLoading(true);
-    const uid = user.uid;
-
-    async function load() {
-      try {
-        const items = await fetchUserRecentlyViewed(uid);
-        if (!cancelled) {
-          setRecentlyViewed(items);
-          setLoading(false);
-        }
-      } catch {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.uid]);
+  const { data: recentlyViewed = [], isLoading } = useQuery({
+    queryKey: recentlyViewedQueryKey(uid ?? ""),
+    enabled: Boolean(uid),
+    queryFn: () => fetchUserRecentlyViewed(uid!),
+    staleTime: QUERY_STALE_TIME,
+    gcTime: QUERY_GC_TIME,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+  });
 
   const recordView = React.useCallback(
     async (itemType: RecentlyViewedItemType, itemId: string) => {
-      if (!user?.uid) return;
+      if (!uid) return;
 
       const trimmedId = itemId.trim();
       if (!trimmedId) return;
 
-      await recordRecentlyViewed(user.uid, itemType, trimmedId);
-      const items = await fetchUserRecentlyViewed(user.uid);
-      setRecentlyViewed(items);
+      await recordRecentlyViewed(uid, itemType, trimmedId);
+      await queryClient.invalidateQueries({ queryKey: recentlyViewedQueryKey(uid) });
     },
-    [user?.uid]
+    [uid, queryClient]
   );
 
   const clearHistory = React.useCallback(async () => {
-    if (!user?.uid) return;
-    await clearRecentlyViewedHistory(user.uid);
-    setRecentlyViewed([]);
-  }, [user?.uid]);
+    if (!uid) return;
+    await clearRecentlyViewedHistory(uid);
+    queryClient.setQueryData(recentlyViewedQueryKey(uid), []);
+  }, [uid, queryClient]);
 
   const value = React.useMemo(
     () => ({
       recentlyViewed,
-      loading,
+      loading: Boolean(uid) && isLoading,
       recordView,
       clearHistory,
     }),
-    [recentlyViewed, loading, recordView, clearHistory]
+    [recentlyViewed, uid, isLoading, recordView, clearHistory]
   );
 
   return (

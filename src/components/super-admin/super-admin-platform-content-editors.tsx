@@ -70,7 +70,7 @@ const CreateShortSheet = dynamic(
 );
 
 /**
- * Platform content is owned by FaithConnectHub itself, so every reused form is
+ * Platform content is owned by FaithSouls itself, so every reused form is
  * mounted with the platform scope and no tenant identifiers.
  */
 const PLATFORM_SCOPE = "platform_public" as const;

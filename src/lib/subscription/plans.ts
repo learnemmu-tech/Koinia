@@ -60,11 +60,11 @@ const STARTER_FEATURES: SubscriptionFeatureFlags = {
 
 const PROFESSIONAL_FEATURES: SubscriptionFeatureFlags = {
   ...STARTER_FEATURES,
-  // Multi-church, advanced analytics, and event registration are future
-  // positioning only — independent churches are the current product.
+  // Multi-church and advanced analytics are coming soon.
   canCreateChurches: false,
   canUseAdvancedAnalytics: false,
-  canUseEventRegistration: false,
+  canUseEventRegistration: true,
+  canUseCustomDomain: true,
 };
 
 const ENTERPRISE_FEATURES: SubscriptionFeatureFlags = {
@@ -81,7 +81,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     id: "free",
     name: "14-Day Free Trial",
     badgeName: "Trial",
-    tagline: "Explore FaithConnectHub for your church...",
+    tagline: "Explore FaithSouls for your church...",
     description:
       "A 14-day trial for a newly created church workspace. Limits apply; donations are not included.",
     monthlyPrice: 0,
@@ -128,7 +128,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     highlights: [
       "1 Church",
       "Up to 300 members",
-      "Heritage and Signature templates",
+      "Signature, Heritage, and Parish templates",
       "Unlimited songs, sermons, and articles",
       "Donations, events, and community features",
       "Shepherd AI — limited monthly usage",
@@ -159,11 +159,12 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     highlights: [
       "1 Church",
       "Up to 1,000 members",
-      "Heritage and Signature templates",
+      "Signature, Heritage, and Parish templates",
       "Unlimited songs, sermons, and articles",
       "Donations, events, and community features",
       "Shepherd AI — higher monthly usage than Starter",
-      "Advanced analytics",
+      "Event registration",
+      "Custom domain",
       "Up to 5 admin seats",
     ],
   },
@@ -214,12 +215,32 @@ export const PRO_PLUS_DISPLAY = {
     "Up to 5 churches — coming soon",
     "Higher member capacity — coming soon",
     "All Pro features",
-    "Event registration — included in Pro+",
-    "Advanced analytics",
-    "Own domain and white-label",
-    "Unlimited Shepherd AI",
+    "Advanced analytics — coming soon",
+    "White-label — coming soon",
+    "Expanded Shepherd AI allowance — planned",
   ],
 };
+
+/** Campaign window (Asia/Kolkata). Inclusive of end date; regular prices from 2027-02-01. */
+export const PLAN_PROMOTION = {
+  label: "Christmas and New Year",
+  start: "2026-12-07",
+  end: "2027-01-31",
+  regularFrom: "2027-02-01",
+  timeZone: "Asia/Kolkata",
+  starter: { monthly: 999, yearly: 9990 },
+  professional: { monthly: 1499, yearly: 14990 },
+} as const;
+
+export function isPlanPromotionActive(now = new Date()): boolean {
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: PLAN_PROMOTION.timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  return day >= PLAN_PROMOTION.start && day <= PLAN_PROMOTION.end;
+}
 
 export const PLAN_ORDER: PlanId[] = [
   "free",
@@ -231,239 +252,137 @@ export const PLAN_ORDER: PlanId[] = [
 export type PlanComparisonValue = string | boolean;
 
 export type PlanComparisonRow = {
+  group: string;
   label: string;
   values: Record<PlanId | "pro_plus", PlanComparisonValue>;
 };
 
-function comparisonValues(
-  map: (plan: PlanDefinition) => PlanComparisonValue
+export type PlanComparisonGroup = {
+  title: string;
+  rows: PlanComparisonRow[];
+};
+
+const COMING = "Coming soon";
+const PLANNED = "Planned";
+const INCLUDED = "Included";
+const NOT = "Not included";
+const NA = "Not available";
+
+function cells(
+  free: PlanComparisonValue,
+  starter: PlanComparisonValue,
+  professional: PlanComparisonValue,
+  proPlus: PlanComparisonValue = PLANNED,
+  enterprise: PlanComparisonValue = COMING
 ): Record<PlanId | "pro_plus", PlanComparisonValue> {
-  return {
-    free: map(PLANS.free),
-    starter: map(PLANS.starter),
-    professional: map(PLANS.professional),
-    pro_plus: "Coming soon",
-    enterprise: map(PLANS.enterprise),
-  };
+  return { free, starter, professional, pro_plus: proPlus, enterprise };
 }
 
-function limitLabel(limit: number | null): string {
-  return formatLimitValue(limit);
+export function getPlanComparisonGroups(): PlanComparisonGroup[] {
+  const groups: { title: string; items: [string, Record<PlanId | "pro_plus", PlanComparisonValue>][] }[] = [
+    {
+      title: "Website & Templates",
+      items: [
+        ["Signature template", cells("Preview", INCLUDED, INCLUDED)],
+        ["Heritage template", cells("Preview", INCLUDED, INCLUDED)],
+        ["Parish template", cells("Preview", INCLUDED, INCLUDED)],
+        ["Church website address", cells(INCLUDED, INCLUDED, INCLUDED)],
+        ["Custom domain", cells(NOT, NOT, INCLUDED)],
+        ["Custom branding", cells(NOT, INCLUDED, INCLUDED)],
+        ["White-label", cells(NOT, NOT, NOT, COMING, COMING)],
+      ],
+    },
+    {
+      title: "Content Management",
+      items: [
+        ["Worship songs", cells("5", "Unlimited", "Unlimited")],
+        ["Sermons", cells("5", "Unlimited", "Unlimited")],
+        ["Articles", cells("5", "Unlimited", "Unlimited")],
+        ["Shorts / videos (external links)", cells("3", "Unlimited", "Unlimited")],
+        ["Books / resources", cells("3", "Unlimited", "Unlimited")],
+        ["Content management", cells("Limited", INCLUDED, INCLUDED)],
+      ],
+    },
+    {
+      title: "Members & Community",
+      items: [
+        ["Churches", cells("1", "1", "1", "Up to 5 — coming soon", "Custom — coming soon")],
+        ["Members", cells("15", "300", "1,000", "Up to 3,000 — coming soon", "Custom — coming soon")],
+        ["Admin seats", cells("1", "2", "5", COMING, "Custom — coming soon")],
+        ["Prayer requests", cells("5", "Unlimited", "Unlimited")],
+        ["Member directory", cells("Limited", INCLUDED, INCLUDED)],
+        ["Direct chat", cells(NOT, INCLUDED, INCLUDED)],
+        ["Group chat", cells(NOT, INCLUDED, INCLUDED)],
+        ["Groups / fellowship", cells("Limited", INCLUDED, INCLUDED)],
+      ],
+    },
+    {
+      title: "Events & Registration",
+      items: [
+        ["Event publishing", cells("1", "Unlimited", "Unlimited")],
+        ["Event management", cells("Limited", INCLUDED, INCLUDED)],
+        ["Event registration", cells(NOT, NOT, INCLUDED, COMING, COMING)],
+        ["Attendee management", cells(NOT, NOT, INCLUDED)],
+        ["Registration payments", cells(NOT, NOT, NOT, PLANNED, PLANNED)],
+        ["Event reports", cells(NOT, COMING, COMING, PLANNED, PLANNED)],
+      ],
+    },
+    {
+      title: "Donations & Giving",
+      items: [
+        ["Donation campaigns", cells(NOT, INCLUDED, INCLUDED)],
+        ["Donation management", cells(NOT, INCLUDED, INCLUDED)],
+        ["UPI QR", cells(NOT, INCLUDED, INCLUDED)],
+        ["UPI ID", cells(NOT, INCLUDED, INCLUDED)],
+        ["Bank transfer details", cells(NOT, INCLUDED, INCLUDED)],
+        ["Donation records", cells(NOT, INCLUDED, INCLUDED)],
+        ["Basic donation reporting", cells(NOT, "Basic", "Basic", "Future enhancements", "Future enhancements")],
+        ["Card donations", cells(NA, NA, NA, NA, NA)],
+      ],
+    },
+    {
+      title: "Shepherd AI",
+      items: [
+        [
+          "Shepherd AI",
+          cells(
+            `${SHEPHERD_TRIAL_DAYS}-day access`,
+            "Limited monthly usage",
+            "Higher monthly usage than Starter",
+            "Expanded allowance — planned",
+            COMING
+          ),
+        ],
+      ],
+    },
+    {
+      title: "Analytics & Notifications",
+      items: [
+        ["Email notifications", cells(NOT, INCLUDED, INCLUDED)],
+        ["Basic analytics", cells(NOT, INCLUDED, INCLUDED)],
+        ["Advanced analytics", cells(NOT, NOT, COMING, COMING, COMING)],
+      ],
+    },
+    {
+      title: "Support & Administration",
+      items: [
+        ["Standard support", cells("Basic", INCLUDED, INCLUDED)],
+        ["Priority support", cells(NOT, NOT, PLANNED, PLANNED, PLANNED)],
+        ["Dedicated support", cells(NOT, NOT, NOT, PLANNED, PLANNED)],
+        ["SLA", cells(NOT, NOT, NOT, PLANNED, PLANNED)],
+        ["API access", cells(NOT, NOT, NOT, COMING, COMING)],
+      ],
+    },
+  ];
+
+  return groups.map((group) => ({
+    title: group.title,
+    rows: group.items.map(([label, values]) => ({ group: group.title, label, values })),
+  }));
 }
 
 export function getPlanComparisonRows(): PlanComparisonRow[] {
-  return [
-    {
-      label: "Churches",
-      values: {
-        free: "1",
-        starter: "1",
-        professional: "1",
-        pro_plus: "Up to 5 churches — coming soon",
-        enterprise: "Custom — coming soon",
-      },
-    },
-    {
-      label: "Members",
-      values: {
-        free: "Up to 15 members",
-        starter: "Up to 300 members",
-        professional: "Up to 1,000 members",
-        pro_plus: "Up to 3,000 members — coming soon",
-        enterprise: "Custom — coming soon",
-      },
-    },
-    {
-      label: "Songs",
-      values: comparisonValues((plan) => limitLabel(plan.limits.songs)),
-    },
-    {
-      label: "Sermons",
-      values: comparisonValues((plan) => limitLabel(plan.limits.sermons)),
-    },
-    {
-      label: "Articles",
-      values: comparisonValues((plan) => limitLabel(plan.limits.articles)),
-    },
-    {
-      label: "Shorts / Videos",
-      values: comparisonValues((plan) => limitLabel(plan.limits.shorts)),
-    },
-    {
-      label: "Events",
-      values: {
-        free: "1",
-        starter: "Unlimited basic events",
-        professional: "Unlimited basic events",
-        pro_plus: "Coming soon",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Prayer Requests",
-      values: comparisonValues((plan) => limitLabel(plan.limits.prayerRequests)),
-    },
-    {
-      label: "Books",
-      values: comparisonValues((plan) =>
-        plan.limits.books === 0 ? "Not included" : limitLabel(plan.limits.books)
-      ),
-    },
-    {
-      label: "Heritage template",
-      values: {
-        free: "Included",
-        starter: "Included",
-        professional: "Included",
-        pro_plus: "Coming soon",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Signature template",
-      values: {
-        free: "Included",
-        starter: "Included",
-        professional: "Included",
-        pro_plus: "Coming soon",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Donations",
-      values: {
-        free: "Not included",
-        starter: "Included",
-        professional: "Included",
-        pro_plus: "Coming soon",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Direct chat and group chat",
-      values: {
-        free: "Not included",
-        starter: "Included",
-        professional: "Included",
-        pro_plus: "Coming soon",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Shepherd AI",
-      values: {
-        free: `${SHEPHERD_TRIAL_DAYS} days`,
-        starter: "Limited monthly usage",
-        professional: "Higher monthly usage than Starter",
-        pro_plus: "Unlimited",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Email notifications",
-      values: comparisonValues((plan) => plan.features.canUseEmailNotifications),
-    },
-    {
-      label: "Analytics",
-      values: comparisonValues((plan) => plan.features.canUseAnalytics),
-    },
-    {
-      label: "Advanced analytics",
-      values: {
-        free: false,
-        starter: false,
-        professional: "Included",
-        pro_plus: "Included",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Church subdomain",
-      values: {
-        free: "Included",
-        starter: "Included",
-        professional: "Included",
-        pro_plus: "Coming soon",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Admin seats",
-      values: {
-        free: "1",
-        starter: "2",
-        professional: "Up to 5",
-        pro_plus: "Coming soon",
-        enterprise: "Custom — coming soon",
-      },
-    },
-    {
-      label: "Support",
-      values: {
-        free: "Standard",
-        starter: "Standard",
-        professional: "Standard",
-        pro_plus: "Coming soon",
-        enterprise: "Dedicated support — coming soon",
-      },
-    },
-    {
-      label: "Custom branding",
-      values: comparisonValues((plan) => plan.features.canCustomizeBranding),
-    },
-    {
-      label: "Event registration",
-      values: {
-        free: false,
-        starter: false,
-        professional: "Not included",
-        pro_plus: "Included",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Multiple admins",
-      values: comparisonValues((plan) => plan.features.canInviteAdmins),
-    },
-    {
-      label: "White label",
-      values: {
-        free: false,
-        starter: false,
-        professional: "Not included",
-        pro_plus: "Included",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Custom domain",
-      values: {
-        free: "Not included",
-        starter: "Not included",
-        professional: "Not included",
-        pro_plus: "Included",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "API access",
-      values: {
-        free: "Not included",
-        starter: "Not included",
-        professional: "Not included",
-        pro_plus: "Coming soon",
-        enterprise: "Coming soon",
-      },
-    },
-    {
-      label: "Dedicated support",
-      values: comparisonValues((plan) => plan.features.hasDedicatedSupport),
-    },
-    {
-      label: "SLA",
-      values: comparisonValues((plan) => plan.features.hasSla),
-    },
-  ];
+  return getPlanComparisonGroups().flatMap((group) => group.rows);
 }
 
 /** Paid plans an administrator can choose during onboarding. Excludes trial-only, contact-sales, and coming-soon plans. */
@@ -516,17 +435,61 @@ export function sharedAnnualSavingsPercent(
   return first;
 }
 
-export function formatPlanPrice(
-  plan: Pick<PlanDefinition, "contactSales" | "monthlyPrice" | "yearlyPrice">,
+type PricedPlan = Pick<PlanDefinition, "contactSales" | "monthlyPrice" | "yearlyPrice"> & {
+  id?: string;
+};
+
+export function getRegularPlanAmount(
+  plan: PricedPlan,
   interval: "monthly" | "yearly"
-): string {
+): number | null {
+  const price = interval === "yearly" ? plan.yearlyPrice : plan.monthlyPrice;
+  return price ?? null;
+}
+
+/** Catalog amount shown to visitors. Uses campaign prices while the offer is active. */
+export function getActivePlanAmount(
+  plan: PricedPlan,
+  interval: "monthly" | "yearly"
+): number | null {
+  const regular = getRegularPlanAmount(plan, interval);
+  if (regular == null || regular === 0) return regular;
+  if (!isPlanPromotionActive()) return regular;
+  if (plan.id === "starter") {
+    return interval === "yearly" ? PLAN_PROMOTION.starter.yearly : PLAN_PROMOTION.starter.monthly;
+  }
+  if (plan.id === "professional") {
+    return interval === "yearly" ? PLAN_PROMOTION.professional.yearly : PLAN_PROMOTION.professional.monthly;
+  }
+  return regular;
+}
+
+export function isPromotionalPlanPrice(plan: PricedPlan): boolean {
+  return (
+    isPlanPromotionActive() && (plan.id === "starter" || plan.id === "professional")
+  );
+}
+
+export function formatInrAmount(amount: number, interval: "monthly" | "yearly"): string {
+  const formatted = amount.toLocaleString("en-IN");
+  return interval === "yearly" ? `₹${formatted}/yr` : `₹${formatted}/mo`;
+}
+
+export function formatPlanPrice(plan: PricedPlan, interval: "monthly" | "yearly"): string {
   if (plan.contactSales) return "Custom";
-  const price =
-    interval === "yearly" ? plan.yearlyPrice : plan.monthlyPrice;
+  const price = getRegularPlanAmount(plan, interval);
   if (price === null || price === undefined) return "Custom";
   if (price === 0) return `Free for ${TRIAL_DURATION_DAYS} days`;
-  const amount = price.toLocaleString("en-IN");
-  return interval === "yearly" ? `₹${amount}/yr` : `₹${amount}/mo`;
+  return formatInrAmount(price, interval);
+}
+
+/** Public pricing and checkout screens. Uses campaign prices while the offer is active. */
+export function formatOfferPlanPrice(plan: PricedPlan, interval: "monthly" | "yearly"): string {
+  if (plan.contactSales) return "Custom";
+  const price = getActivePlanAmount(plan, interval);
+  if (price === null || price === undefined) return "Custom";
+  if (price === 0) return `Free for ${TRIAL_DURATION_DAYS} days`;
+  return formatInrAmount(price, interval);
 }
 
 export function formatLimitValue(limit: number | null): string {

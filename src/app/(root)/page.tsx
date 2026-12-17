@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 const title = "Christian Worship & Ministry Platform";
 const description =
-  "Discover worship songs, sermons, articles, events, and donations on FaithConnectHub — a modern platform for Christian faith and community.";
+  "Discover worship songs, sermons, articles, events, and donations on FaithSouls — a modern platform for Christian faith and community.";
 
 export const metadata: Metadata = buildPageMetadata({
   title,

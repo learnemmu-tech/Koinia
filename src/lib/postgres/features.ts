@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -151,7 +151,7 @@ const NOTIFICATION_PRESETS: Record<
   },
   trial_lifecycle: {
     title: "Trial update",
-    message: "Your FaithConnectHub trial has an important update.",
+    message: "Your FaithSouls trial has an important update.",
   },
   subscription: {
     title: "Subscription Activated",
@@ -177,6 +177,10 @@ const NOTIFICATION_PRESETS: Record<
   group_invitation: {
     title: "Group invitation",
     message: "You've been invited to join a church group.",
+  },
+  event_invitation: {
+    title: "Event invitation",
+    message: "Another FaithSouls church invited your church to an event.",
   },
 };
 
@@ -221,6 +225,7 @@ export async function listSongs(
   options: ContentListOptions = {}
 ): Promise<FirebaseSong[]> {
   const query = resolveListQuery(scope);
+  if (query.kind === "empty") return [];
   const filters = [
     contentScopeWhere(
       {
@@ -407,6 +412,7 @@ export async function listSermons(
   options: ContentListOptions = {}
 ): Promise<FirebaseSermon[]> {
   const query = resolveListQuery(scope);
+  if (query.kind === "empty") return [];
   const filters = [
     contentScopeWhere(
       {
@@ -583,6 +589,7 @@ export async function listArticles(
   options: ContentListOptions = {}
 ): Promise<FirebaseArticle[]> {
   const query = resolveListQuery(scope);
+  if (query.kind === "empty") return [];
   const filters = [
     contentScopeWhere(
       {
@@ -760,18 +767,30 @@ export async function listEvents(
   options: ContentListOptions = {}
 ): Promise<FirebaseEvent[]> {
   const query = resolveListQuery(scope);
-  const filters = [
-    contentScopeWhere(
-      {
-        contentScope: events.contentScope,
-        organizationId: events.organizationId,
-        churchId: events.churchId,
-      },
-      query
-    ),
-  ];
+  if (query.kind === "empty") return [];
+  const ownerMatch = contentScopeWhere(
+    {
+      contentScope: events.contentScope,
+      organizationId: events.organizationId,
+      churchId: events.churchId,
+    },
+    query
+  );
+  const filters = [ownerMatch];
   if (options.publishedOnly) {
     filters.push(eq(events.status, "published"));
+  }
+  if (options.publishedOnly && query.kind === "tenant") {
+    filters.length = 0;
+    filters.push(
+      or(
+        and(ownerMatch, eq(events.status, "published")),
+        and(
+          eq(events.status, "published"),
+          sql`exists (select 1 from event_invitations ei where ei.event_id = ${events.id} and ei.receiving_church_id = ${query.churchId} and ei.status = 'accepted')`
+        )
+      )!
+    );
   }
 
   const rowsQuery = db
@@ -821,6 +840,7 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
         eventTime: input.eventTime ?? "",
         location: input.location ?? "",
         status: input.status,
+        inviteOtherChurches: false,
       })
       .returning({ id: events.id });
     if (!row) throw new Error("Failed to create event");
@@ -845,9 +865,12 @@ export async function createEvent(input: CreateEventInput): Promise<string> {
       eventTime: input.eventTime ?? "",
       location: input.location ?? "",
       status: input.status,
+      inviteOtherChurches: Boolean(input.inviteOtherChurches),
     })
     .returning({ id: events.id });
   if (!row) throw new Error("Failed to create event");
+  const { syncEventInvitations } = await import("@/lib/postgres/event-invitations");
+  await syncEventInvitations(row.id);
   return row.id;
 }
 
@@ -868,7 +891,12 @@ export async function updateEvent(eventId: string, updates: UpdateEventInput): P
   if (updates.eventTime !== undefined) patch.eventTime = updates.eventTime;
   if (updates.location !== undefined) patch.location = updates.location;
   if (updates.status !== undefined) patch.status = updates.status;
+  if (updates.inviteOtherChurches !== undefined) {
+    patch.inviteOtherChurches = Boolean(updates.inviteOtherChurches);
+  }
   await db.update(events).set(patch).where(eq(events.id, eventId));
+  const { syncEventInvitations } = await import("@/lib/postgres/event-invitations");
+  await syncEventInvitations(eventId);
 }
 
 export async function deleteEvent(eventId: string): Promise<void> {
@@ -943,6 +971,7 @@ export async function listPrayerRequests(
   }
 ): Promise<FirebasePrayerRequest[]> {
   const query = resolveListQuery(scope);
+  if (query.kind === "empty") return [];
   const conditions = [
     contentScopeWhere(
       {
@@ -1153,6 +1182,7 @@ export async function listDonationCampaigns(
   options: ContentListOptions = {}
 ): Promise<FirebaseDonationCampaign[]> {
   const query = resolveListQuery(scope);
+  if (query.kind === "empty") return [];
   const filters = [
     contentScopeWhere(
       {
@@ -1197,6 +1227,9 @@ export async function createDonationCampaign(
   input: CreateDonationCampaignInput
 ): Promise<string> {
   const contentScope: ContentScope = input.contentScope ?? "organization";
+  const { CHURCH_CAMPAIGN_INR_ERROR } = await import(
+    "@/lib/donations/receiving-validation"
+  );
 
   if (contentScope === "platform_public") {
     await assertPlatformContentCreator();
@@ -1220,7 +1253,13 @@ export async function createDonationCampaign(
 
   const church = await requireChurch(input.churchId);
   if (input.currency !== "INR") {
-    throw new Error("Church donation campaigns accept INR only.");
+    throw new Error(CHURCH_CAMPAIGN_INR_ERROR);
+  }
+  if (input.status === "active") {
+    const { assertChurchCampaignCanActivate } = await import(
+      "@/lib/donations/church-receiving"
+    );
+    await assertChurchCampaignCanActivate({ churchId: church.id });
   }
   const { assertFeatureAllowed, assertUsageAllowed } = await import(
     "@/lib/subscription/subscription-server"
@@ -1262,11 +1301,35 @@ export async function updateDonationCampaign(
   if (updates.targetAmount !== undefined) patch.targetAmount = String(updates.targetAmount);
   if (updates.currency !== undefined) {
     if (existing?.contentScope !== "platform_public" && updates.currency !== "INR") {
-      throw new Error("Church donation campaigns accept INR only.");
+      const { CHURCH_CAMPAIGN_INR_ERROR } = await import(
+        "@/lib/donations/receiving-validation"
+      );
+      throw new Error(CHURCH_CAMPAIGN_INR_ERROR);
     }
     patch.currency = updates.currency;
   }
   if (updates.status !== undefined) patch.status = updates.status;
+
+  const nextCurrency = (updates.currency ?? existing?.currency) as string | undefined;
+  const nextStatus = updates.status ?? existing?.status;
+  if (existing?.contentScope !== "platform_public" && existing?.churchId) {
+    if (nextCurrency !== "INR") {
+      const { CHURCH_CAMPAIGN_INR_ERROR } = await import(
+        "@/lib/donations/receiving-validation"
+      );
+      throw new Error(CHURCH_CAMPAIGN_INR_ERROR);
+    }
+    if (nextStatus === "active") {
+      const { assertChurchCampaignCanActivate } = await import(
+        "@/lib/donations/church-receiving"
+      );
+      await assertChurchCampaignCanActivate({
+        churchId: existing.churchId,
+        campaignId: campaignId,
+      });
+    }
+  }
+
   await db.update(donationCampaigns).set(patch).where(eq(donationCampaigns.id, campaignId));
 }
 
@@ -1518,6 +1581,27 @@ export async function completeDonationPayment(input: {
     .where(eq(donationCampaigns.id, existing.campaignId));
 
   return { donation: mapDonation(updated), didComplete: true };
+}
+
+/**
+ * Marks a pending gateway donation failed without changing campaign totals.
+ */
+export async function failDonationPayment(input: {
+  donationId: string;
+}): Promise<boolean> {
+  const [updated] = await db
+    .update(donations)
+    .set({
+      paymentStatus: "failed",
+    })
+    .where(
+      and(
+        eq(donations.id, input.donationId),
+        eq(donations.paymentStatus, "pending")
+      )
+    )
+    .returning({ id: donations.id });
+  return Boolean(updated);
 }
 
 export async function listUserNotifications(

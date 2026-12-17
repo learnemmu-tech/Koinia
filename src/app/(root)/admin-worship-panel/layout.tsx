@@ -5,7 +5,7 @@ import { buildNoIndexMetadata } from "@/lib/seo";
 
 export const metadata = buildNoIndexMetadata(
   "Admin Panel",
-  "FaithConnectHub admin content management panel."
+  "FaithSouls admin content management panel."
 );
 
 export default async function AdminLayout({

@@ -37,3 +37,14 @@ export function canOrderPhysicalBook(book: BookRecord): boolean {
   if (!physical) return false;
   return physical.isActive && physical.shippingAvailable && physical.stockQuantity > 0;
 }
+
+/** Outstanding non-cancelled requests plus this quantity must not exceed listed stock. */
+export function physicalRequestFitsListedStock(
+  stockQuantity: number,
+  outstandingQuantity: number,
+  requestQuantity: number
+): boolean {
+  if (requestQuantity < 1) return false;
+  if (stockQuantity < 1) return false;
+  return outstandingQuantity + requestQuantity <= stockQuantity;
+}

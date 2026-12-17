@@ -22,6 +22,8 @@ import { putObjectBytes, createPresignedGetUrl, deleteStoredObject } from "@/lib
 import { decodeUpiQrImage } from "./upi-qr";
 import {
   accountLast4,
+  CHURCH_CAMPAIGN_ACTIVATE_ERROR,
+  churchDonationMethodIsReady,
   donationFieldEncryptionConfigured,
   encryptDonationField,
   imageBytesMatchDeclaredType,
@@ -522,6 +524,50 @@ async function enabledMethodsForCampaign(campaignId: string, churchId: string) {
     );
   const allow = new Set(selected.map((row) => row.method));
   return rows.filter((row) => allow.size === 0 || allow.has(row.method));
+}
+
+export async function assertChurchCampaignCanActivate(input: {
+  churchId: string;
+  campaignId?: string | null;
+}): Promise<void> {
+  const [profile] = await db
+    .select({ authorized: churchDonationProfiles.authorizedDeclaration })
+    .from(churchDonationProfiles)
+    .where(eq(churchDonationProfiles.churchId, input.churchId))
+    .limit(1);
+  if (!profile?.authorized) {
+    throw new Error(CHURCH_CAMPAIGN_ACTIVATE_ERROR);
+  }
+
+  const methods = input.campaignId
+    ? await enabledMethodsForCampaign(input.campaignId, input.churchId)
+    : await db
+        .select()
+        .from(churchDonationMethods)
+        .where(
+          and(
+            eq(churchDonationMethods.churchId, input.churchId),
+            eq(churchDonationMethods.enabled, true),
+            inArray(churchDonationMethods.method, [
+              "upi_qr",
+              "upi_id",
+              "bank_transfer",
+            ])
+          )
+        );
+
+  const ready = methods.some((method) =>
+    churchDonationMethodIsReady({
+      enabled: method.enabled,
+      method: method.method,
+      qrStoredObjectId: method.qrStoredObjectId,
+      upiId: method.upiId,
+      accountNumberLast4: method.accountNumberLast4,
+    })
+  );
+  if (!ready) {
+    throw new Error(CHURCH_CAMPAIGN_ACTIVATE_ERROR);
+  }
 }
 
 export async function publicCampaignMethods(campaignId: string) {

@@ -1,7 +1,6 @@
 import "server-only";
 
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
 import { headers } from "next/headers";
 
@@ -84,11 +83,9 @@ async function loadPublicChurchCore(slug: string) {
 }
 
 export function cachedPublicChurchCore(slug: string) {
-  return unstable_cache(
-    () => loadPublicChurchCore(slug),
-    ["church-public-core", slug],
-    { revalidate: 60, tags: [`church-public-${slug}`] }
-  )();
+  // Branding (hero, logo, copy) is edited from the dashboard and must not
+  // linger in a 60s data cache after save. Church identity is a cheap read.
+  return loadPublicChurchCore(slug.trim().toLowerCase());
 }
 
 type LoadChurchWebsiteOptions = {

@@ -1,6 +1,6 @@
 {
-  "name": "FaithConnectHub",
-  "short_name": "FCH",
+  "name": "FaithSouls",
+  "short_name": "FaithSouls",
   "start_url": "/",
   "icons": [
     { "src": "/icons/shepherd-ai-fallback.png", "type": "image/png", "sizes": "192x192" },

@@ -162,10 +162,20 @@ export function BillingOverview({
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end [&_button]:h-9">
             {showUpgradeOptions && !isPaidPlan ?
-              <RazorpaySubscriptionButton planId="starter" label={t("upgradePlan")} onComplete={onRetry} />
+              <RazorpaySubscriptionButton
+                planId="starter"
+                billingInterval={interval}
+                label={t("upgradePlan")}
+                onComplete={onRetry}
+              />
             : null}
             {showUpgradeOptions && plan.id === "starter" ?
-              <RazorpaySubscriptionButton planId="professional" label={t("changePlan")} onComplete={onRetry} />
+              <RazorpaySubscriptionButton
+                planId="professional"
+                billingInterval={interval}
+                label={t("changePlan")}
+                onComplete={onRetry}
+              />
             : null}
             {plan.id === "enterprise" || plan.contactSales ?
               <Button size="sm" asChild>
@@ -277,6 +287,7 @@ export function BillingOverview({
                     <div className="mt-3">
                       <RazorpaySubscriptionButton
                         planId={id}
+                        billingInterval={interval}
                         label={t("startSubscription")}
                         onComplete={onRetry}
                       />

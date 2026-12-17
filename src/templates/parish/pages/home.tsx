@@ -46,7 +46,15 @@ export async function ParishHomePage({ model }: { model: ChurchWebsiteViewModel 
     <>
       <section className="parish-hero">
         <div className="parish-hero-media">
-          <Image src={heroImage} alt="" fill priority className="object-cover object-center" sizes="100vw" />
+          <Image
+            src={heroImage}
+            alt=""
+            fill
+            priority
+            unoptimized
+            className="object-cover object-center"
+            sizes="100vw"
+          />
           <div className="parish-hero-scrim" />
         </div>
         <div className="parish-hero-copy parish-hero-copy-center">

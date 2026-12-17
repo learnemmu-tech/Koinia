@@ -41,7 +41,7 @@ export function TrialExpiredSessionDialog({
         <div className="px-6 pb-6 pt-10 text-center sm:px-8">
           <TrialMark />
           <DialogTitle className="mt-5 text-xl font-semibold tracking-tight sm:text-[1.35rem]">
-            Your FaithConnectHub trial has ended
+            Your FaithSouls trial has ended
           </DialogTitle>
           <DialogDescription className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
             Your 14-day free trial has ended, but your church content is safe

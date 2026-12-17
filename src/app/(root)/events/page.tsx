@@ -17,7 +17,7 @@ export const revalidate = 60;
 export const metadata: Metadata = buildPageMetadata({
   title: "Ministry Events",
   description:
-    "Discover upcoming and past ministry events on FaithConnectHub — worship services, fellowship gatherings, and special Christian events.",
+    "Discover upcoming and past ministry events on FaithSouls — worship services, fellowship gatherings, and special Christian events.",
   path: "/events",
   keywords: ["Christian events", "church events", "ministry gatherings", "worship services"],
 });

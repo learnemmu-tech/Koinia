@@ -292,7 +292,7 @@ export async function listShortsForScope(input: {
   const churchNames = new Map(
     joined.map((row) => [
       row.short.id,
-      row.churchName ?? (row.short.contentScope === "platform_public" ? "FaithConnectHub" : "Church"),
+      row.churchName ?? (row.short.contentScope === "platform_public" ? "FaithSouls" : "Church"),
     ])
   );
   const creators = await loadCreatorsMap(rows.map((row) => row.userId));
@@ -967,7 +967,7 @@ export async function getShortForViewer(
 
   const churchName =
     row.contentScope === "platform_public"
-      ? "FaithConnectHub"
+      ? "FaithSouls"
       : ((await getChurchById(row.churchId ?? ""))?.name ?? "Church");
   const creators = await loadCreatorsMap([row.userId]);
   let likedByMe = false;

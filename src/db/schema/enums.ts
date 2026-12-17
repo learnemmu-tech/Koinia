@@ -116,6 +116,12 @@ export const eventTypeEnum = pgEnum("event_type", [
 
 export const eventStatusEnum = pgEnum("event_status", ["draft", "published"]);
 
+export const eventInvitationStatusEnum = pgEnum("event_invitation_status", [
+  "pending",
+  "accepted",
+  "rejected",
+]);
+
 export const prayerRequestStatusEnum = pgEnum("prayer_request_status", [
   "pending",
   "approved",
@@ -206,6 +212,7 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "subscription",
   "donation_request_submitted",
   "donation_request_decision",
+  "event_invitation",
 ]);
 
 export const favoriteItemTypeEnum = pgEnum("favorite_item_type", [

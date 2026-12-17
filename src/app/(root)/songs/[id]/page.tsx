@@ -40,8 +40,8 @@ export async function generateMetadata({
   const coverUrl = getSongCoverUrl(song.imageUrl) || DEFAULT_SONG_COVER;
   const description =
     alternateTitle && alternateTitle !== displayTitle ?
-      `${alternateTitle} — Christian worship song with lyrics on FaithConnectHub.`
-    : `${displayTitle} — Christian worship song with lyrics on FaithConnectHub.`;
+      `${alternateTitle} — Christian worship song with lyrics on FaithSouls.`
+    : `${displayTitle} — Christian worship song with lyrics on FaithSouls.`;
 
   return buildPageMetadata({
     title: displayTitle,
@@ -86,7 +86,7 @@ export default async function SongDetailPage({ params }: SongDetailPageProps) {
           ]),
           buildMusicRecordingJsonLd({
             title: displayTitle,
-            description: `${displayTitle} — worship song on FaithConnectHub`,
+            description: `${displayTitle} — worship song on FaithSouls`,
             path,
             image: coverUrl,
             artist: song.artist,

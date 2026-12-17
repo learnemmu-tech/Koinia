@@ -681,6 +681,7 @@ function WebsiteSettingsContent() {
                         src={current}
                         alt={`${field.label} preview`}
                         fill
+                        unoptimized
                         className={compact ? "object-contain p-1" : "object-cover"}
                         sizes={compact ? "64px" : "(max-width: 768px) 100vw, 50vw"}
                       />

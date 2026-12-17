@@ -15,7 +15,7 @@ export function AuthLoading({ compact = false }: { compact?: boolean }) {
           className="rounded-lg"
         />
         <Loader2 className="size-5 animate-spin text-primary" aria-hidden />
-        <p className="text-sm">Preparing FaithConnectHub…</p>
+        <p className="text-sm">Preparing FaithSouls…</p>
       </div>
     </div>
   );

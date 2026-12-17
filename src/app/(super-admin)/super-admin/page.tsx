@@ -38,7 +38,7 @@ export default async function SuperAdminOverviewPage() {
     <div className="space-y-8">
       <SuperAdminPageHeader
         title="Platform overview"
-        description="Cross-tenant visibility for organizations, churches, users, content, and access health across FaithConnectHub."
+        description="Cross-tenant visibility for organizations, churches, users, content, and access health across FaithSouls."
         meta={`Snapshot generated ${generatedAt}`}
       />
 

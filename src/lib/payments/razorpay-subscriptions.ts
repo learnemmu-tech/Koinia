@@ -2,7 +2,16 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "crypto";
 
-import type { PlanId } from "@/types/subscription";
+import { parseRazorpaySubscriptionTotalCount } from "@/lib/subscription/billing-eligibility";
+import {
+  expectedPlanAmountPaise,
+  getPlanIdFromRazorpayPlanId,
+  getRazorpayPlanId as resolveRazorpayPlanId,
+  razorpayPeriodMatchesInterval,
+} from "@/lib/subscription/razorpay-plan-ids";
+import type { BillingInterval, PlanId } from "@/types/subscription";
+
+export { getPlanIdFromRazorpayPlanId };
 
 type RazorpaySubscriptionResponse = {
   id: string;
@@ -61,39 +70,15 @@ function getAuthHeader(): string {
   return `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`;
 }
 
-export function getRazorpayPlanId(planId: Extract<PlanId, "starter" | "professional">): string {
-  const envName =
-    planId === "starter"
-      ? "RAZORPAY_STARTER_PLAN_ID"
-      : "RAZORPAY_PROFESSIONAL_PLAN_ID";
-  const value = process.env[envName]?.trim();
-  if (!value) throw new Error(`${envName} is not configured.`);
-  return value;
-}
-
-export function getPlanIdFromRazorpayPlanId(value: string): Extract<
-  PlanId,
-  "starter" | "professional"
-> | null {
-  const normalized = value.trim();
-  if (normalized && normalized === process.env.RAZORPAY_STARTER_PLAN_ID?.trim()) {
-    return "starter";
-  }
-  if (
-    normalized &&
-    normalized === process.env.RAZORPAY_PROFESSIONAL_PLAN_ID?.trim()
-  ) {
-    return "professional";
-  }
-  return null;
+export function getRazorpayPlanId(
+  planId: Extract<PlanId, "starter" | "professional">,
+  interval: BillingInterval = "monthly"
+): string {
+  return resolveRazorpayPlanId(planId, interval).razorpayPlanId;
 }
 
 function getTotalCount(): number {
-  const value = Number(process.env.RAZORPAY_SUBSCRIPTION_TOTAL_COUNT ?? 1200);
-  if (!Number.isInteger(value) || value < 1 || value > 1200) {
-    throw new Error("RAZORPAY_SUBSCRIPTION_TOTAL_COUNT must be an integer from 1 to 1200.");
-  }
-  return value;
+  return parseRazorpaySubscriptionTotalCount(process.env.RAZORPAY_SUBSCRIPTION_TOTAL_COUNT);
 }
 
 class RazorpayApiError extends Error {
@@ -270,6 +255,7 @@ export async function createRazorpaySubscription({
   notifyEmail,
   notifyPhone,
   startAt,
+  billingInterval = "monthly",
 }: {
   planId: Extract<PlanId, "starter" | "professional">;
   organizationId: string;
@@ -277,20 +263,31 @@ export async function createRazorpaySubscription({
   notifyEmail?: string;
   notifyPhone?: string;
   startAt?: number;
+  billingInterval?: BillingInterval;
 }): Promise<RazorpaySubscriptionResponse> {
   const linkedCustomerId = customerId?.trim() || undefined;
   const email = notifyEmail?.trim() || undefined;
   const phone = notifyPhone?.trim() || undefined;
   const canNotify = Boolean(linkedCustomerId || email || phone);
-  const razorpayPlanId = getRazorpayPlanId(planId);
+  const resolved = resolveRazorpayPlanId(planId, billingInterval);
+  const razorpayPlanId = resolved.razorpayPlanId;
+  let plan: RazorpayPlanResponse;
   try {
-    await fetchRazorpayPlan(razorpayPlanId);
+    plan = await fetchRazorpayPlan(razorpayPlanId);
   } catch (error) {
-    const envName =
-      planId === "starter"
-        ? "RAZORPAY_STARTER_PLAN_ID"
-        : "RAZORPAY_PROFESSIONAL_PLAN_ID";
-    throw new Error(planLookupFailureMessage(envName, razorpayPlanId, error));
+    throw new Error(planLookupFailureMessage(resolved.envName, razorpayPlanId, error));
+  }
+  if (!razorpayPeriodMatchesInterval(plan.period, billingInterval)) {
+    throw new Error(
+      `${resolved.envName} is not a ${billingInterval} Razorpay plan.`
+    );
+  }
+  const expectedAmount = expectedPlanAmountPaise(planId, billingInterval, resolved.campaign);
+  const planAmount = plan.item?.amount;
+  if (typeof planAmount !== "number" || planAmount !== expectedAmount) {
+    throw new Error(
+      `${resolved.envName} amount does not match the ${resolved.campaign} ${billingInterval} catalog price.`
+    );
   }
   return razorpayRequest<RazorpaySubscriptionResponse>("/subscriptions", "POST", {
     plan_id: razorpayPlanId,
@@ -310,6 +307,8 @@ export async function createRazorpaySubscription({
     notes: {
       organizationId,
       planId,
+      billingInterval,
+      campaign: resolved.campaign,
       ...(startAt ? { replacesAtPeriodEnd: "true" } : {}),
     },
   });
@@ -318,15 +317,17 @@ export async function createRazorpaySubscription({
 export async function updateRazorpaySubscriptionPlan({
   subscriptionId,
   planId,
+  billingInterval = "monthly",
 }: {
   subscriptionId: string;
   planId: Extract<PlanId, "starter" | "professional">;
+  billingInterval?: BillingInterval;
 }): Promise<RazorpaySubscriptionResponse> {
   return razorpayRequest<RazorpaySubscriptionResponse>(
     `/subscriptions/${encodeURIComponent(subscriptionId)}`,
     "PATCH",
     {
-      plan_id: getRazorpayPlanId(planId),
+      plan_id: getRazorpayPlanId(planId, billingInterval),
       schedule_change_at: "cycle_end",
       customer_notify: 1,
     }
@@ -448,6 +449,10 @@ export type RazorpayPlanResponse = {
   id: string;
   period: string;
   interval: number;
+  item?: {
+    amount?: number;
+    currency?: string;
+  };
 };
 
 export type RazorpayInvoiceResponse = {

@@ -3,7 +3,7 @@ import { buildNoIndexMetadata } from "@/lib/seo";
 
 export const metadata = buildNoIndexMetadata(
   "Admin Panel",
-  "FaithConnectHub legacy admin content management panel."
+  "FaithSouls legacy admin content management panel."
 );
 
 /** Legacy route — middleware also redirects; keep a server-safe fallback. */

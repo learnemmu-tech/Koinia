@@ -2,6 +2,8 @@ import type { FirestoreUser } from "@/lib/firebase-auth-service";
 
 const CACHE_KEY = "fch_user";
 const CACHE_MAX_AGE_MS = 1000 * 60 * 30; // 30 minutes
+/** Skip a blocking profile upsert when a fresh local profile already exists. */
+export const USER_PROFILE_SYNC_MAX_AGE_MS = 1000 * 60 * 2;
 
 export type CachedUserSession = {
   uid: string;

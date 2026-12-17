@@ -5,7 +5,7 @@ import { ContentAreaLoading } from "@/components/content-area-loading";
 
 export const metadata = {
   title: "Admin · Organization",
-  description: "Manage organization, churches, and branches in FaithConnectHub.",
+  description: "Manage organization, churches, and branches in FaithSouls.",
 };
 
 export default function AdminOrganizationPage() {

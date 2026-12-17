@@ -218,7 +218,7 @@ export function JoinChurchClient({ slug, templateId = null }: JoinChurchClientPr
   const logo = church.logoUrl?.trim() || DEFAULT_CHURCH_LOGO;
   const welcome =
     church.welcomeMessage?.trim() ||
-    "Join our church community on FaithConnectHub.";
+    "Join our church community on FaithSouls.";
   const joinBlocked = !church.joinAvailable;
   const heritage = templateId === "heritage";
   const joinButtonClass = heritage

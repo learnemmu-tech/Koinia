@@ -76,8 +76,10 @@ export function BookOrdersAdminPageClient({
                 <span className="font-medium">
                   {formatMoney(order.totalCents, order.currency)}
                 </span>
-                <Badge variant="secondary" className="capitalize">
-                  {order.paymentStatus}
+                <Badge variant="secondary">
+                  {order.paymentStatus === "pending"
+                    ? "Unpaid request"
+                    : order.paymentStatus}
                 </Badge>
                 <Badge variant="outline" className="capitalize">
                   {order.fulfillmentStatus}

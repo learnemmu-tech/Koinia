@@ -12,7 +12,7 @@ export default function OrganizationSuspendedPage() {
     <MembershipStatusPage
       icon={Ban}
       title="Organization Access Suspended"
-      description="Your organization's access to FaithConnectHub is currently suspended. Please contact your organization administrator."
+      description="Your organization's access to FaithSouls is currently suspended. Please contact your organization administrator."
       tone="red"
       actions={<OrganizationSuspendedActions />}
     />

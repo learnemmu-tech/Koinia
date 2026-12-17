@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       receipts,
       notice:
-        "These are payment receipts. FaithConnectHub does not have tax registration details configured, so these are not tax invoices.",
+        "These are payment receipts. FaithSouls does not have tax registration details configured, so these are not tax invoices.",
     });
   } catch (error) {
     const authError = authErrorResponse(error);

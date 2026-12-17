@@ -3,7 +3,7 @@ import { redirectIfOnboardingComplete } from "@/lib/auth/require-onboarding-comp
 
 export const metadata = {
   title: "Set up your church",
-  description: "Complete FaithConnectHub onboarding for your ministry.",
+  description: "Complete FaithSouls onboarding for your ministry.",
 };
 
 export default async function OnboardingPage() {

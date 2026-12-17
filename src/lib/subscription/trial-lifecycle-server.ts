@@ -63,18 +63,18 @@ function getTrialEventCopy(key: TrialLifecycleEventKey): TrialEvent {
     case "trial_day_8":
       return {
         key,
-        title: "Your FaithConnectHub trial is halfway through",
+        title: "Your FaithSouls trial is halfway through",
         message:
-          "You have 7 days remaining in your free trial. Continue exploring FaithConnectHub and upgrade whenever you're ready.",
+          "You have 7 days remaining in your free trial. Continue exploring FaithSouls and upgrade whenever you're ready.",
         emailMessage:
-          "You have 7 days remaining in your free trial. Continue exploring FaithConnectHub and upgrade whenever you're ready.",
+          "You have 7 days remaining in your free trial. Continue exploring FaithSouls and upgrade whenever you're ready.",
         actionLabel: "Upgrade Plan",
         actionUrl: billingActionUrl("/dashboard/billing"),
       };
     case "trial_day_10":
       return {
         key,
-        title: "Your FaithConnectHub trial ends soon",
+        title: "Your FaithSouls trial ends soon",
         message: "You have 5 days remaining in your free trial.",
         emailMessage:
           "You have 5 days remaining in your free trial. Shepherd AI is available through today. Upgrade whenever you're ready to keep creating and managing your church content.",
@@ -86,9 +86,9 @@ function getTrialEventCopy(key: TrialLifecycleEventKey): TrialEvent {
         key,
         title: "Your trial ends in 3 days",
         message:
-          "Your FaithConnectHub trial ends in 3 days. Upgrade your plan to keep the church workspace active and continue creating, editing, and publishing content.",
+          "Your FaithSouls trial ends in 3 days. Upgrade your plan to keep the church workspace active and continue creating, editing, and publishing content.",
         emailMessage:
-          "Your FaithConnectHub trial ends in 3 days. Upgrading keeps the church workspace active and allows continued content management.",
+          "Your FaithSouls trial ends in 3 days. Upgrading keeps the church workspace active and allows continued content management.",
         actionLabel: "Upgrade Plan",
         actionUrl: billingActionUrl("/dashboard/billing"),
       };
@@ -96,16 +96,16 @@ function getTrialEventCopy(key: TrialLifecycleEventKey): TrialEvent {
       return {
         key,
         title: "Your trial ends in 2 days",
-        message: "Your FaithConnectHub trial ends in 2 days.",
+        message: "Your FaithSouls trial ends in 2 days.",
         emailMessage:
-          "Your FaithConnectHub trial ends in 2 days. Upgrade now so your church can continue managing content without interruption.",
+          "Your FaithSouls trial ends in 2 days. Upgrade now so your church can continue managing content without interruption.",
         actionLabel: "Upgrade Plan",
         actionUrl: billingActionUrl("/dashboard/billing"),
       };
     case "trial_day_14":
       return {
         key,
-        title: "Your FaithConnectHub trial ends today",
+        title: "Your FaithSouls trial ends today",
         message:
           "Your 14-day free trial ends today. Upgrade your plan to continue creating and managing your church content after the trial.",
         emailMessage:
@@ -116,7 +116,7 @@ function getTrialEventCopy(key: TrialLifecycleEventKey): TrialEvent {
     case "trial_expired":
       return {
         key,
-        title: "Your FaithConnectHub trial has ended",
+        title: "Your FaithSouls trial has ended",
         message:
           "Your 14-day free trial has ended. Your church is now in read-only mode. Upgrade your plan to continue creating and managing content.",
         emailMessage:

@@ -88,7 +88,7 @@ export function ContactForm() {
         </div>
         <h3 className="font-heading text-lg font-semibold">Message delivered</h3>
         <p className="mt-2 text-sm text-muted-foreground">
-          Thank you for contacting FaithConnectHub. Our team received your
+          Thank you for contacting FaithSouls. Our team received your
           message and will respond as soon as we can.
         </p>
         <Button

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { siteConfig } from "@/config/site";
+import { MARKETING_ORIGIN } from "@/lib/marketing/host-routing";
 import { absoluteUrl } from "@/lib/utils";
 
 /** Default platform keywords for Christian worship & ministry SEO. */
@@ -17,11 +18,11 @@ export const SEO_KEYWORDS = [
   "faith community",
   "church platform",
   "worship ministry",
-  "FaithConnectHub",
+  "FaithSouls",
 ] as const;
 
 export type PageMetadataOptions = {
-  /** Page title without site suffix — root template adds `| FaithConnectHub`. */
+  /** Page title without site suffix — root template adds `| FaithSouls`. */
   title: string;
   description: string;
   /** URL path starting with `/`. */
@@ -136,11 +137,23 @@ export function buildOrganizationJsonLd() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: siteConfig.name,
-    url: siteConfig.url,
+    url: MARKETING_ORIGIN,
     logo: absoluteUrl(siteConfig.image),
     description: siteConfig.description,
     email: siteConfig.author.email,
     sameAs: [siteConfig.author.url].filter(Boolean),
+  };
+}
+
+export function buildFaqJsonLd(items: { question: string; answer: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    })),
   };
 }
 

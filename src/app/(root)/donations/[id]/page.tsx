@@ -29,7 +29,7 @@ export async function generateMetadata({
     title: campaign.title,
     description:
       campaign.description ??
-      "Support this Christian ministry campaign through secure online giving on FaithConnectHub.",
+      "Support this Christian ministry campaign through secure online giving on FaithSouls.",
     path: `/donations/${encodeURIComponent(id)}`,
     keywords: [campaign.title, "Christian donation", "ministry giving", "online giving"],
   });

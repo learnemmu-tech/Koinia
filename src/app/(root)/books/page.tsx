@@ -19,7 +19,7 @@ export const revalidate = 60;
 export const metadata: Metadata = buildPageMetadata({
   title: "Christian Books & Ministry Resources",
   description:
-    "Discover published Christian books and ministry resources from churches on FaithConnectHub.",
+    "Discover published Christian books and ministry resources from churches on FaithSouls.",
   path: "/books",
   keywords: ["Christian books", "ministry resources", "church books", "digital books"],
 });

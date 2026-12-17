@@ -5,7 +5,7 @@ import { Pool } from "pg";
 
 import { env } from "@/lib/env";
 
-import { neonConnectionConfig } from "./neon-connection";
+import { neonConnectionConfig, serverlessPgPoolMax } from "./neon-connection";
 import * as schema from "./schema";
 
 const POOL_KEY = "rds-ca-bundle-v1";
@@ -24,11 +24,14 @@ function getPool(): Pool {
   }
 
   const connection = neonConnectionConfig(env.DATABASE_URL);
+  const vercelMax = serverlessPgPoolMax(
+    "host" in connection ? connection.host : undefined
+  );
   const pool = new Pool({
     ...connection,
-    // Keep serverless pools tiny. Locally allow more concurrency so Next.js
-    // compile + RSC fan-out does not exhaust the pool.
-    max: process.env.VERCEL ? 1 : 20,
+    // Keep serverless pools small. A single client serialized layout + page
+    // Promise.all work. Locally allow more concurrency for Next.js compile.
+    max: process.env.VERCEL ? vercelMax : 20,
     // A new Neon connection from this network measured 2.3–3.8s.
     // Keep the warm socket across normal gaps between clicks.
     idleTimeoutMillis: process.env.VERCEL ? 20_000 : 300_000,

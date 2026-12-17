@@ -121,8 +121,10 @@ export function BookOrderDetailAdmin({
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Payment</dt>
               <dd>
-                <Badge variant="secondary" className="capitalize">
-                  {order.paymentStatus}
+                <Badge variant="secondary">
+                  {order.paymentStatus === "pending"
+                    ? "Unpaid request"
+                    : order.paymentStatus}
                 </Badge>
               </dd>
             </div>
@@ -136,7 +138,7 @@ export function BookOrderDetailAdmin({
             </div>
           </dl>
           <p className="text-xs text-muted-foreground">
-            Payment providers are not connected yet. Do not treat pending as paid.
+            This is an unpaid request. Stock is not reserved and payment is not collected.
           </p>
         </section>
       </div>

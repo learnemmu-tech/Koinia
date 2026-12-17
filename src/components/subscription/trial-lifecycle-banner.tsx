@@ -80,12 +80,12 @@ export function TrialLifecycleBanner() {
   let title = "";
   let message = "";
   if (expired) {
-    title = "Your FaithConnectHub trial has ended";
+    title = "Your FaithSouls trial has ended";
     message = canManageBilling
       ? "Your church is currently in read-only mode. Existing content remains safe and available to view."
       : "This church workspace is currently in read-only mode. Existing content remains available.";
   } else if (daysIntoTrial >= 14) {
-    title = "Your FaithConnectHub trial ends today";
+    title = "Your FaithSouls trial ends today";
     message =
       "Your 14-day free trial ends today. Upgrade your plan to continue creating and managing your church content after the trial.";
   } else if (remaining === 2) {
@@ -96,13 +96,13 @@ export function TrialLifecycleBanner() {
     message =
       "Upgrade your plan to keep the church workspace active and continue content management.";
   } else if (remaining === 5) {
-    title = "Your FaithConnectHub trial ends soon";
+    title = "Your FaithSouls trial ends soon";
     message = "You have 5 days remaining in your free trial.";
   } else {
     title =
       remaining === 7
-        ? "Your FaithConnectHub trial is halfway through"
-        : "Your FaithConnectHub trial ends soon";
+        ? "Your FaithSouls trial is halfway through"
+        : "Your FaithSouls trial ends soon";
     message = `You have ${remaining} days remaining in your free trial.`;
   }
 

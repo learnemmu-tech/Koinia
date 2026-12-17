@@ -92,7 +92,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Your FaithConnectHub profile could not be loaded. Please finish signing in and try again.",
+          "Your FaithSouls profile could not be loaded. Please finish signing in and try again.",
       },
       { status: 403 }
     );

@@ -9,6 +9,33 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const isProd = process.env.NODE_ENV === "production";
 const isDocker = process.env.IS_DOCKER === "true";
 
+/** Private, signed-in, or internal routes. Church sites under /c/ stay indexable. */
+const PRIVATE_NOINDEX_PATHS = [
+  "/dashboard/:path*",
+  "/onboarding/:path*",
+  "/settings/:path*",
+  "/super-admin/:path*",
+  "/auth/:path*",
+  "/signin/:path*",
+  "/signup/:path*",
+  "/forgot-password/:path*",
+  "/sso-callback/:path*",
+  "/profile/:path*",
+  "/me/:path*",
+  "/favorites/:path*",
+  "/recently-viewed/:path*",
+  "/invite/:path*",
+  "/join/:path*",
+  "/admin/:path*",
+  "/admin-panel/:path*",
+  "/waiting-approval",
+  "/access-denied",
+  "/membership-removed",
+  "/account-suspended",
+  "/organization-suspended",
+  "/marketing/:path*",
+];
+
 const config: NextConfig = {
   ...(!isProd ? { allowedDevOrigins: ["*.test"] } : {}),
   // Keep `next dev` and `next build` from sharing an incomplete `.next` cache.
@@ -60,7 +87,8 @@ const config: NextConfig = {
   experimental: {
     ppr: false,
     staleTimes: {
-      dynamic: 0,
+      // Per-browser RSC reuse for client navigations only (not a shared cache).
+      dynamic: 30,
     },
     reactCompiler: isProd ? true : undefined,
     /** Clerk middleware buffers bodies; Shorts allow up to 100 MB video uploads. */
@@ -146,6 +174,10 @@ const config: NextConfig = {
             : []),
         ],
       },
+      ...PRIVATE_NOINDEX_PATHS.map((path) => ({
+        source: path,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
     ];
   },
   async redirects() {

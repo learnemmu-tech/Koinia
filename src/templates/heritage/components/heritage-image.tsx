@@ -39,6 +39,7 @@ export function HeritageImage({
       sizes={sizes}
       quality={quality}
       priority={priority}
+      unoptimized
       className={cn("object-cover object-center", className)}
       onError={(event) => {
         event.preventDefault();

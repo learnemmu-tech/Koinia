@@ -65,7 +65,7 @@ export const NOTIFICATION_PRESETS: Record<
   },
   trial_lifecycle: {
     title: "Trial update",
-    message: "Your FaithConnectHub trial has an important update.",
+    message: "Your FaithSouls trial has an important update.",
     pathPrefix: "/dashboard/billing",
   },
   subscription: {
@@ -98,6 +98,11 @@ export const NOTIFICATION_PRESETS: Record<
     title: "Group invitation",
     message: "You've been invited to join a church group.",
     pathPrefix: "/groups",
+  },
+  event_invitation: {
+    title: "Event invitation",
+    message: "Another FaithSouls church invited your church to an event.",
+    pathPrefix: "/dashboard/content",
   },
 };
 

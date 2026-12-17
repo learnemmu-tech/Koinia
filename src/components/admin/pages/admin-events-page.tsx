@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
+import { EventInvitationsPanel } from "@/components/admin/event-invitations-panel";
 import { EventList } from "@/components/admin/event-list";
 import { AdminChurchNotice } from "@/components/admin/admin-church-notice";
 import { AdminListPagination } from "@/components/admin/admin-list-pagination";
@@ -100,6 +101,13 @@ export function AdminEventsPageClient({ embedded = false }: { embedded?: boolean
       : null}
 
       {blocked ? <AdminChurchNotice /> : null}
+
+      {adminChurchId ?
+        <EventInvitationsPanel
+          churchId={adminChurchId}
+          highlightId={searchParams.get("invitation")}
+        />
+      : null}
 
       <AdminToolbar
         search={search}

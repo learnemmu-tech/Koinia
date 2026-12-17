@@ -24,13 +24,13 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
               <AlertCircle className="size-6" aria-hidden />
             </div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              FaithConnectHub
+              FaithSouls
             </p>
             <h1 className="mt-2 text-xl font-semibold tracking-tight">
               Something went wrong
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              We&apos;re having trouble loading FaithConnectHub right now. Please
+              We&apos;re having trouble loading FaithSouls right now. Please
               try again.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2">

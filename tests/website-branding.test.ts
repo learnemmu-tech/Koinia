@@ -36,6 +36,17 @@ test("public Heritage surfaces read saved Branding & Media image slots", () => {
   );
 
   assert.match(hero, /model\.website\.images\.hero/);
+  const heritageImage = readFileSync(
+    join(root, "src/templates/heritage/components/heritage-image.tsx"),
+    "utf8"
+  );
+  assert.match(heritageImage, /unoptimized/);
+  const loader = readFileSync(
+    join(root, "src/lib/templates/load-church-website.ts"),
+    "utf8"
+  );
+  assert.match(loader, /loadPublicChurchCore\(slug/);
+  assert.doesNotMatch(loader, /revalidate: 60/);
   assert.match(worship, /coverImage \|\| model\.website\.images\.worship/);
   assert.match(about, /aboutIntro/);
   assert.match(about, /aboutMission/);

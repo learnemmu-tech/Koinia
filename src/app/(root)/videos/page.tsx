@@ -22,7 +22,7 @@ export const revalidate = 60;
 export const metadata: Metadata = buildPageMetadata({
   title: "Videos",
   description:
-    "Watch official church videos and short-form community clips on FaithConnectHub.",
+    "Watch official church videos and short-form community clips on FaithSouls.",
   path: "/videos",
   keywords: ["church videos", "Christian shorts", "worship videos"],
 });
@@ -56,7 +56,7 @@ export default async function VideosPage({
       let canSubmitShorts = false;
       let createContentScope: "organization" | "platform_public" = "organization";
       let createChurchId = tenantScope?.churchId ?? "";
-      let churchName = "FaithConnectHub";
+      let churchName = "FaithSouls";
       let pendingShorts: Awaited<ReturnType<typeof listPendingReviewShorts>> = [];
 
       if (isPlatformPublic && userId) {

@@ -155,6 +155,7 @@ export class RazorpayPaymentProvider implements PaymentProvider {
       amount: payment.amount / 100,
       currency: payment.currency.toUpperCase() as DonationCurrency,
       status,
+      orderId: payment.order_id,
     };
   }
 }

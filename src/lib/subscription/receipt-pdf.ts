@@ -48,7 +48,7 @@ export function renderReceiptPdf(
     ? receipt.planId.charAt(0).toUpperCase() + receipt.planId.slice(1)
     : receipt.description;
   const commands = [
-    line("FaithConnectHub", 48, 750, 18, "F2"),
+    line("FaithSouls", 48, 750, 18, "F2"),
     line("Payment receipt", 48, 728, 12),
     line("Payment Receipt - Not a Tax Invoice", 48, 710, 9),
     line("PAID", 500, 740, 14, "F2"),

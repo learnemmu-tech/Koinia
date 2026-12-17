@@ -16,6 +16,7 @@ import type { ContentQueryInput } from "@/lib/content/content-scope";
 import {
   contentCacheKey,
   recordMatchesContentQuery,
+  resolveContentQuery,
 } from "@/lib/content/content-scope";
 import { toSermonListItem } from "./sermon-firestore";
 import { toSongListItem } from "./song-firestore";
@@ -31,6 +32,7 @@ export const getPublishedSongsCached = cache(async (
   limit?: number,
   offset?: number
 ) => {
+  if (resolveContentQuery(query).kind === "empty") return [];
   const key = queryCacheKey(query);
   try {
     return await unstable_cache(
@@ -55,6 +57,7 @@ export const getPublishedSermonsCached = cache(async (
   limit?: number,
   offset?: number
 ) => {
+  if (resolveContentQuery(query).kind === "empty") return [];
   const key = queryCacheKey(query);
   try {
     return await unstable_cache(
@@ -79,6 +82,7 @@ export const getPublishedArticlesCached = cache(async (
   limit?: number,
   offset?: number
 ) => {
+  if (resolveContentQuery(query).kind === "empty") return [];
   const key = queryCacheKey(query);
   try {
     return await unstable_cache(
@@ -103,6 +107,7 @@ export const getPublishedEventsCached = cache(async (
   limit?: number,
   offset?: number
 ) => {
+  if (resolveContentQuery(query).kind === "empty") return [];
   const key = queryCacheKey(query);
   try {
     return await unstable_cache(

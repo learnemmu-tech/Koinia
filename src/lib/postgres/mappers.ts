@@ -297,6 +297,7 @@ export function mapEvent(row: EventRow): FirebaseEvent {
     eventTime: row.eventTime,
     location: row.location,
     status: row.status,
+    inviteOtherChurches: row.inviteOtherChurches,
     createdAt: toMillis(row.createdAt),
     updatedAt: toMillis(row.updatedAt),
   };

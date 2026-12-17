@@ -85,7 +85,7 @@ export function SuperAdminOrganizationAccessControls({
             <AlertDialogDescription>
               {dialog === "activate"
                 ? "This will restore workspace access for members and administrators of this organization."
-                : "This will prevent members and administrators of this organization from accessing their FaithConnectHub workspace. Existing data will not be deleted."}
+                : "This will prevent members and administrators of this organization from accessing their FaithSouls workspace. Existing data will not be deleted."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

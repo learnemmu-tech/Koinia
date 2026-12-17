@@ -123,6 +123,28 @@ export function encryptDonationField(plain: string): string {
   return `${iv.toString("base64")}.${tag.toString("base64")}.${ciphertext.toString("base64")}`;
 }
 
+export const CHURCH_CAMPAIGN_INR_ERROR =
+  "Church donation campaigns must use INR. Direct church giving does not support other currencies.";
+
+export const CHURCH_CAMPAIGN_ACTIVATE_ERROR =
+  "Enable at least one donation method (UPI QR, UPI ID, or bank transfer) and complete the authorized giving declaration before activating this campaign.";
+
+export function churchDonationMethodIsReady(method: {
+  enabled: boolean;
+  method: string;
+  qrStoredObjectId?: string | null;
+  upiId?: string | null;
+  accountNumberLast4?: string | null;
+}): boolean {
+  if (!method.enabled) return false;
+  if (method.method === "upi_qr") return Boolean(method.qrStoredObjectId);
+  if (method.method === "upi_id") return Boolean(method.upiId?.trim());
+  if (method.method === "bank_transfer") {
+    return Boolean(method.accountNumberLast4?.trim());
+  }
+  return false;
+}
+
 export function decryptDonationField(payload: string): string {
   const [ivB64, tagB64, dataB64] = payload.split(".");
   if (!ivB64 || !tagB64 || !dataB64) {

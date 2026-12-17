@@ -47,8 +47,8 @@ export function SubscriptionPaymentEmail({
     <EmailLayout
       preview={
         recurring
-          ? "Your FaithConnectHub subscription payment was received"
-          : "Your FaithConnectHub subscription is now active"
+          ? "Your FaithSouls subscription payment was received"
+          : "Your FaithSouls subscription is now active"
       }
       eyebrow="Billing"
       title="Payment Successful!"
@@ -56,7 +56,7 @@ export function SubscriptionPaymentEmail({
       <EmailText>
         {recurring
           ? "Thank you. We received a subscription payment for your church workspace."
-          : "Thank you for choosing FaithConnectHub. Your subscription has been successfully activated, and your church workspace now has access to your selected plan."}
+          : "Thank you for choosing FaithSouls. Your subscription has been successfully activated, and your church workspace now has access to your selected plan."}
       </EmailText>
       <EmailFacts rows={rows} />
       <EmailButton href={billingUrl} label="View billing" />

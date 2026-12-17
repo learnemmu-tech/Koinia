@@ -4,7 +4,7 @@ export const signatureManifest: TemplateManifest = {
   id: "signature",
   name: "Signature",
   description:
-    "The existing FaithConnectHub design — warm, contemporary, and welcoming.",
+    "The signature FaithSouls design — warm, contemporary, and welcoming.",
   previewImage: "/templates/signature/preview.svg",
   implemented: true,
   supportedSections: [

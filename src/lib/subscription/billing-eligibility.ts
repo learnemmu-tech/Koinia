@@ -69,7 +69,24 @@ export function billingIntervalFromPeriod(
   period: string
 ): "monthly" | "yearly" {
   const normalized = period.trim().toLowerCase();
-  return normalized === "yearly" || normalized === "year" ? "yearly" : "monthly";
+  if (normalized === "yearly" || normalized === "year") return "yearly";
+  if (normalized === "monthly" || normalized === "month") return "monthly";
+  throw new Error("Unable to determine billing interval: unsupported Razorpay plan period.");
+}
+
+export function parseRazorpaySubscriptionTotalCount(raw: string | undefined): number {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) {
+    throw new Error("RAZORPAY_SUBSCRIPTION_TOTAL_COUNT is not configured.");
+  }
+  if (!/^[0-9]+$/.test(trimmed)) {
+    throw new Error("RAZORPAY_SUBSCRIPTION_TOTAL_COUNT must be an integer from 1 to 1200.");
+  }
+  const value = Number(trimmed);
+  if (!Number.isInteger(value) || value < 1 || value > 1200) {
+    throw new Error("RAZORPAY_SUBSCRIPTION_TOTAL_COUNT must be an integer from 1 to 1200.");
+  }
+  return value;
 }
 
 export function receiptNumberForPayment(paymentId: string, paidAt: Date): string {

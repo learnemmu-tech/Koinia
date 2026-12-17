@@ -21,7 +21,7 @@ export const fontMono = JetBrains_Mono({
 export const fontScript = Dancing_Script({
   variable: "--font-script",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400"],
 });
 
 /* -----------------------------------------------------------------------------------------------

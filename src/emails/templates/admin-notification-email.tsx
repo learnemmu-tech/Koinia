@@ -19,7 +19,7 @@ export function AdminNotificationEmail({
       {details ? (
         <EmailFacts rows={Object.entries(details).map(([label, value]) => [label, value])} />
       ) : null}
-      {actionUrl ? <EmailButton href={actionUrl} label="Open in FaithConnectHub" /> : null}
+      {actionUrl ? <EmailButton href={actionUrl} label="Open in FaithSouls" /> : null}
     </EmailLayout>
   );
 }

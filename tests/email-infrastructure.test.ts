@@ -48,7 +48,7 @@ test("legacy futureblock.in sender overrides cannot change the Resend payload", 
   const identity = getEmailIdentity("notifications");
   const ignored = applySenderOverride(
     identity,
-    "FaithConnectHub <notifications@futureblock.in>",
+    "FaithSouls <notifications@futureblock.in>",
     "faithsouls.com"
   );
   assert.equal(

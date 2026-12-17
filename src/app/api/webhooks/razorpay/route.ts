@@ -138,6 +138,7 @@ export async function POST(request: Request) {
       currency: event.currency,
       paymentProvider: event.provider,
       status: event.status,
+      orderId: event.orderId,
     });
 
     return NextResponse.json({ received: true });

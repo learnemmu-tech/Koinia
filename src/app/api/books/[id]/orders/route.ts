@@ -5,8 +5,11 @@ import { userCanAccessBookAsMember } from "@/lib/books/admin-scope";
 import { createPhysicalOrderSchema } from "@/lib/books/validation";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
 import { getAppUserByClerkId } from "@/lib/postgres/app-user";
-import { createBookOrder } from "@/lib/postgres/book-orders";
-import { decrementPhysicalStock, getBookById } from "@/lib/postgres/books";
+import {
+  BookStockUnavailableError,
+  createBookOrder,
+} from "@/lib/postgres/book-orders";
+import { getBookById } from "@/lib/postgres/books";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -60,37 +63,35 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const quantity = parsed.data.quantity;
-  if (quantity > book.physical.stockQuantity) {
-    return NextResponse.json({ error: "Not enough stock for this quantity." }, { status: 400 });
-  }
-
-  const reserved = await decrementPhysicalStock(book.id, quantity);
-  if (!reserved) {
-    return NextResponse.json({ error: "Not enough stock for this quantity." }, { status: 400 });
-  }
-
   const subtotalCents = book.physical.priceCents * quantity;
   const shippingCents = 0;
-  const order = await createBookOrder({
-    organizationId: book.organizationId,
-    churchId: book.churchId,
-    bookId: book.id,
-    buyerUserId: appUser.id,
-    quantity,
-    currency: book.physical.currency,
-    subtotalCents,
-    shippingCents,
-    totalCents: subtotalCents + shippingCents,
-    shippingName: parsed.data.shippingName,
-    shippingPhone: parsed.data.shippingPhone,
-    addressLine1: parsed.data.addressLine1,
-    addressLine2: parsed.data.addressLine2,
-    city: parsed.data.city,
-    region: parsed.data.region,
-    postalCode: parsed.data.postalCode,
-    country: parsed.data.country,
-    notes: parsed.data.notes,
-  });
+  try {
+    const order = await createBookOrder({
+      organizationId: book.organizationId,
+      churchId: book.churchId,
+      bookId: book.id,
+      buyerUserId: appUser.id,
+      quantity,
+      currency: book.physical.currency,
+      subtotalCents,
+      shippingCents,
+      totalCents: subtotalCents + shippingCents,
+      shippingName: parsed.data.shippingName,
+      shippingPhone: parsed.data.shippingPhone,
+      addressLine1: parsed.data.addressLine1,
+      addressLine2: parsed.data.addressLine2,
+      city: parsed.data.city,
+      region: parsed.data.region,
+      postalCode: parsed.data.postalCode,
+      country: parsed.data.country,
+      notes: parsed.data.notes,
+    });
 
-  return NextResponse.json({ order }, { status: 201 });
+    return NextResponse.json({ order }, { status: 201 });
+  } catch (error) {
+    if (error instanceof BookStockUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    throw error;
+  }
 }

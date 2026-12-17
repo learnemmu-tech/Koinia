@@ -23,6 +23,13 @@ import {
   primaryRedirectLocation,
   requestHostnameFromHeaders,
 } from "@/lib/custom-domains/hostname";
+import {
+  isMarketingApexHost,
+  isMarketingWwwHost,
+  isSharedMarketingHost,
+  marketingHostDecision,
+  resolveSharedHostSession,
+} from "@/lib/marketing/host-routing";
 
 const AUTH_ONLY_PATHS = ["/signin", "/signup", "/forgot-password", "/sso-callback"];
 const POST_AUTH_CONTINUE_PATH = "/auth/continue";
@@ -179,6 +186,45 @@ export default clerkMiddleware(async (auth, req) => {
   const { pathname } = req.nextUrl;
   const hostname = requestHostname(req);
 
+  if (
+    hostname &&
+    (isPlatformHostname(hostname) ||
+      isMarketingApexHost(hostname) ||
+      isMarketingWwwHost(hostname) ||
+      isSharedMarketingHost(hostname))
+  ) {
+    const hasSession = await resolveSharedHostSession({
+      hostname,
+      hasSessionCookie: requestHasClerkSession(req),
+      verify: async () => (await auth()).userId,
+    });
+    const marketing = marketingHostDecision({
+      hostname,
+      pathname,
+      search: req.nextUrl.search,
+      appOrigin: platformOrigin(),
+      method: req.method,
+      hasSession,
+    });
+    if (marketing.action === "redirect") {
+      return withTrace(
+        NextResponse.redirect(new URL(marketing.location, req.url), 308),
+        traceId,
+        req,
+        startedAt,
+        "marketing-redirect"
+      );
+    }
+    if (marketing.action === "rewrite") {
+      const url = req.nextUrl.clone();
+      url.pathname = marketing.pathname;
+      const response = NextResponse.rewrite(url);
+      response.headers.set("x-koinia-pathname", marketing.pathname);
+      response.headers.set("x-koinia-session", "0");
+      return withTrace(response, traceId, req, startedAt, "marketing-rewrite");
+    }
+  }
+
   if (hostname && !isPlatformHostname(hostname)) {
     if (pathname.startsWith("/api/") || pathname.startsWith("/trpc/")) {
       return continueRequest(req, traceId, startedAt, "custom-domain-api");
@@ -297,6 +343,18 @@ export default clerkMiddleware(async (auth, req) => {
       return NextResponse.json({ error: "Request is too large." }, { status: 413 });
     }
     return continueRequest(req, traceId, startedAt, "api-skip-auth");
+  }
+
+  const requiresIdentity =
+    isOnboardingPath(pathname) ||
+    pathname === POST_AUTH_CONTINUE_PATH ||
+    pathname.startsWith(`${POST_AUTH_CONTINUE_PATH}/`) ||
+    isWorkspaceRoute(pathname) ||
+    isSuperAdminPath(pathname) ||
+    isProtectedPath(pathname);
+
+  if (!requestHasClerkSession(req) && !requiresIdentity) {
+    return continueRequest(req, traceId, startedAt, "public-skip-auth");
   }
 
   const authStarted = Date.now();

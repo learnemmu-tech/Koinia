@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { heritageDisplay, heritageSans } from "@/templates/heritage/fonts";
 import { parishDisplay, parishSans } from "@/templates/parish/fonts";
 
+export const dynamic = "force-dynamic";
+
 type LayoutProps = {
   children: React.ReactNode;
   params: Promise<{ slug: string }>;

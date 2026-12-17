@@ -2,12 +2,13 @@ import { unstable_cache } from "next/cache";
 
 import { listPublishedChurchVideos } from "@/lib/postgres/church-videos";
 import type { ContentQueryInput } from "@/lib/content/content-scope";
-import { contentCacheKey } from "@/lib/content/content-scope";
+import { contentCacheKey, resolveContentQuery } from "@/lib/content/content-scope";
 
 export async function getPublishedChurchVideosCached(
   query: ContentQueryInput,
   limit = 24
 ) {
+  if (resolveContentQuery(query).kind === "empty") return [];
   return unstable_cache(
     async () =>
       listPublishedChurchVideos({

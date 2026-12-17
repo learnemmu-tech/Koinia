@@ -1,8 +1,10 @@
 import { fetchRazorpayPayment } from "@/lib/payments/razorpay-subscriptions";
 import { triggerDonationCompletedEmails } from "./email/triggers";
+import { razorpayFailedPaymentCanMarkDonation } from "@/lib/donations/razorpay-donation-match";
 import {
   completeDonationPayment as completePgDonation,
   createPendingDonation as createPgPendingDonation,
+  failDonationPayment as failPgDonation,
   getDonationById,
   getDonationCampaignById,
   setDonationCheckoutReference,
@@ -39,7 +41,27 @@ export async function completeDonationPayment(input: {
   currency: DonationCurrency;
   paymentProvider: PaymentProviderId;
   status: "completed" | "failed" | "cancelled";
+  orderId?: string;
 }): Promise<void> {
+  if (input.status === "failed") {
+    const existing = await getDonationById(input.donationId);
+    if (!existing) return;
+    const decision = razorpayFailedPaymentCanMarkDonation({
+      donation: {
+        campaignId: existing.campaignId,
+        transactionId: existing.transactionId,
+        paymentStatus: existing.paymentStatus,
+        paymentProvider: existing.paymentProvider,
+      },
+      campaignId: input.campaignId,
+      orderId: input.orderId,
+    });
+    if (decision === "fail") {
+      await failPgDonation({ donationId: existing.id });
+    }
+    return;
+  }
+
   if (input.status !== "completed") {
     return;
   }

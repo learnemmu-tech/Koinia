@@ -62,7 +62,7 @@ export const MEMBER_HOME_PATH = "/";
 /**
  * Authenticated member landing path for the church they belong to.
  * Heritage members stay on the church site (`/c/{slug}`). Signature members
- * keep the existing FaithConnectHub app home. Admins are handled separately.
+ * keep the existing FaithSouls app home. Admins are handled separately.
  */
 export function memberExperiencePath(input: {
   slug?: string | null;

@@ -5,7 +5,7 @@ import { ONBOARDING_SUCCESS_PATH } from "@/lib/auth/auth-paths";
 
 export const metadata = {
   title: "Choose your plan",
-  description: "Choose a FaithConnectHub plan and start your 14-day free trial.",
+  description: "Choose a FaithSouls plan and start your 14-day free trial.",
 };
 
 /** Plan selection remains implemented, but onboarding currently skips this step. */

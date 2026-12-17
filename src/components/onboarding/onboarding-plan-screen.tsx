@@ -11,7 +11,7 @@ import {
   navigateAfterAuth,
   sessionUserFromClerk,
 } from "@/lib/firebase-auth-service";
-import { formatPlanPrice, sharedAnnualSavingsPercent } from "@/lib/subscription/plans";
+import { formatOfferPlanPrice, sharedAnnualSavingsPercent } from "@/lib/subscription/plans";
 import { TRIAL_DURATION_DAYS } from "@/lib/subscription/trial";
 import { cn } from "@/lib/utils";
 import type { BillingInterval, PlanDefinition } from "@/types/subscription";
@@ -210,7 +210,7 @@ export function OnboardingPlanScreen({
                   ) : null}
                 </div>
                 <p className="mt-2 text-2xl font-semibold tracking-tight">
-                  {formatPlanPrice(plan, interval)}
+                  {formatOfferPlanPrice(plan, interval)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   per {interval === "yearly" ? "year" : "month"}

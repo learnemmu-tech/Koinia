@@ -1,23 +1,13 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
-
-import { AuthLoading } from "@/components/auth/auth-loading";
-
 /**
- * Wait only for Clerk's authoritative session. Do not block first-time
- * onboarding on Firebase shim / profile hydration.
+ * Clerk still hydrates in RootClientShell. Do not replace server-rendered
+ * children with a loading screen while `useAuth().isLoaded` is false.
  */
 export function WorkspaceBootstrapGate({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { isLoaded } = useAuth();
-
-  if (!isLoaded) {
-    return <AuthLoading />;
-  }
-
   return <>{children}</>;
 }

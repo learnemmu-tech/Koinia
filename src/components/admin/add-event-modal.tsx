@@ -107,6 +107,7 @@ export function AddEventModal({
       eventTime: "",
       location: "",
       status: "draft",
+      inviteOtherChurches: false,
     },
   });
 
@@ -121,6 +122,7 @@ export function AddEventModal({
         eventTime: initialEvent.eventTime,
         location: initialEvent.location,
         status: initialEvent.status,
+        inviteOtherChurches: Boolean(initialEvent.inviteOtherChurches),
       });
       setBannerPreview(initialEvent.bannerImage ?? "");
     } else {
@@ -133,6 +135,7 @@ export function AddEventModal({
         eventTime: "",
         location: "",
         status: "draft",
+        inviteOtherChurches: false,
       });
       setBannerPreview("");
     }
@@ -178,6 +181,8 @@ export function AddEventModal({
         eventTime: values.eventTime.trim(),
         location: values.location.trim(),
         status: values.status,
+        inviteOtherChurches:
+          contentScope === "organization" ? values.inviteOtherChurches : false,
         bannerImage: initialEvent?.bannerImage ?? "",
       };
 
@@ -464,6 +469,55 @@ export function AddEventModal({
                 </FormItem>
               )}
             />
+
+            {contentScope === "organization" ?
+              <FormField
+                control={form.control}
+                name="inviteOtherChurches"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("visibilityLabel")}</FormLabel>
+                    <div className="space-y-2">
+                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/60 p-3">
+                        <input
+                          type="radio"
+                          className="mt-1"
+                          checked={!field.value}
+                          disabled={loading}
+                          onChange={() => field.onChange(false)}
+                        />
+                        <span>
+                          <span className="block text-sm font-medium">
+                            {t("visibilityLocal")}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {t("visibilityLocalHint")}
+                          </span>
+                        </span>
+                      </label>
+                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/60 p-3">
+                        <input
+                          type="radio"
+                          className="mt-1"
+                          checked={field.value}
+                          disabled={loading}
+                          onChange={() => field.onChange(true)}
+                        />
+                        <span>
+                          <span className="block text-sm font-medium">
+                            {t("visibilityInvite")}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {t("visibilityInviteHint")}
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            : null}
 
             <FormField
               control={form.control}

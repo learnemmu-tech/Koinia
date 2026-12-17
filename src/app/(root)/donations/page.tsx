@@ -17,7 +17,7 @@ export const revalidate = 60;
 export const metadata: Metadata = buildPageMetadata({
   title: "Donation Campaigns",
   description:
-    "Support Christian ministry through secure online giving on FaithConnectHub. Browse active donation campaigns and contribute with transparency.",
+    "Support Christian ministry through secure online giving on FaithSouls. Browse active donation campaigns and contribute with transparency.",
   path: "/donations",
   keywords: ["Christian donations", "online giving", "ministry support", "church donations"],
 });

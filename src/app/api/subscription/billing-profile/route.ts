@@ -20,7 +20,7 @@ export async function GET(request: Request) {
       missing: missingBillingFields(profile),
       documentType: "payment_receipt",
       compliance:
-        "FaithConnectHub does not have seller tax registration configured. Downloads are payment receipts, not tax invoices.",
+        "FaithSouls does not have seller tax registration configured. Downloads are payment receipts, not tax invoices.",
     });
   } catch (error) {
     const authError = authErrorResponse(error);

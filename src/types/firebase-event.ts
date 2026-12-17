@@ -26,6 +26,7 @@ export type FirebaseEvent = {
   eventTime: string;
   location: string;
   status: EventStatus;
+  inviteOtherChurches?: boolean;
   createdAt: number;
   updatedAt: number;
 };
@@ -42,6 +43,7 @@ export type CreateEventInput = {
   eventTime: string;
   location: string;
   status: EventStatus;
+  inviteOtherChurches?: boolean;
 };
 
 export type UpdateEventInput = Partial<CreateEventInput>;

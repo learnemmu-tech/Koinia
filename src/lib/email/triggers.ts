@@ -160,12 +160,12 @@ export function triggerWelcomeEmails(input: {
     EmailService.notifyAdmin({
       type: "new_user",
       title: "New user registered",
-      summary: "A new user has joined FaithConnectHub.",
+      summary: "A new user has joined FaithSouls.",
       details: {
         Name: `${input.firstName ?? ""} ${input.lastName ?? ""}`.trim() || "—",
         Email: input.email,
       },
-      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://faithconnecthub.com"}/dashboard/users`,
+      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.faithsouls.com"}/dashboard/users`,
     })
   );
 }
@@ -214,7 +214,7 @@ export function triggerOrganizationCreatedAdminEmail(input: {
 
   dispatchSuperAdminNotification("admin-organization-created", {
       type: "organization_created",
-      title: "New organization created — FaithConnectHub",
+      title: "New organization created — FaithSouls",
       summary: `A new ${workspaceLabel} workspace was created.`,
       details,
       actionUrl: `${emailConfig.appUrl}/super-admin/organizations/${encodeURIComponent(input.organizationId)}`,
@@ -248,7 +248,7 @@ export function triggerPrayerSubmittedEmails(input: {
         Submitter: input.userName,
         Email: input.userEmail,
       },
-      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://faithconnecthub.com"}/dashboard/content?tab=prayers`,
+      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.faithsouls.com"}/dashboard/content?tab=prayers`,
     })
   );
 }
@@ -403,7 +403,7 @@ export async function triggerDonationCompletedEmails(
         Campaign: campaignTitle,
         "Donation ID": donation.id,
       },
-      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://faithconnecthub.com"}/dashboard/content?tab=donations`,
+      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.faithsouls.com"}/dashboard/content?tab=donations`,
     });
   } catch (error) {
     console.error("[email] donation trigger failed:", error);
@@ -443,7 +443,7 @@ export async function triggerEventRegistrationEmails(input: {
         Email: input.userEmail,
         Date: formatEventDate(event.eventDate),
       },
-      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://faithconnecthub.com"}/events/${event.id}`,
+      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.faithsouls.com"}/events/${event.id}`,
     });
   } catch (error) {
     console.error("[email] event registration trigger failed:", error);
@@ -892,7 +892,7 @@ export function triggerJoinRequestNotification(input: {
         Name: input.memberName || "—",
         Email: input.memberEmail || "—",
       },
-      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://faithconnecthub.com"}/dashboard/church-settings?tab=members`,
+      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.faithsouls.com"}/dashboard/church-settings?tab=members`,
     });
   });
 }

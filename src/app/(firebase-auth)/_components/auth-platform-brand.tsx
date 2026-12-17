@@ -9,7 +9,7 @@ type AuthPlatformBrandProps = {
 };
 
 /**
- * Horizontal FaithConnectHub lockup for Sign In / Sign Up only.
+ * Horizontal FaithSouls lockup for Sign In / Sign Up only.
  * Medium display size: larger than the original compact mark, without
  * filling the form column. Aspect ratio is unchanged.
  */
@@ -24,11 +24,11 @@ export function AuthPlatformBrand({
         "inline-flex items-center bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C0623A]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F1E7]",
         className
       )}
-      aria-label="FaithConnectHub"
+      aria-label="FaithSouls"
     >
       <Image
         src="/images/faithconnecthub-lockup-transparent.png"
-        alt="FaithConnectHub"
+        alt="FaithSouls"
         width={352}
         height={90}
         priority

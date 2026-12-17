@@ -6,7 +6,7 @@ import { buildNoIndexMetadata } from "@/lib/seo";
 
 export const metadata = buildNoIndexMetadata(
   "Dashboard",
-  "FaithConnectHub church workspace and ministry management."
+  "FaithSouls church workspace and ministry management."
 );
 
 export default async function DashboardLayout({

@@ -14,7 +14,7 @@ export function WelcomeEmail({ userName }: { userName: string }) {
         You now have a place on {emailConfig.appName} for worship, teaching, prayer, and the life of your church.
       </EmailText>
       <EmailNote>Open the app to find songs, sermons, events, and your church community.</EmailNote>
-      <EmailButton href={emailConfig.appUrl} label="Open FaithConnectHub" />
+      <EmailButton href={emailConfig.appUrl} label="Open FaithSouls" />
     </EmailLayout>
   );
 }

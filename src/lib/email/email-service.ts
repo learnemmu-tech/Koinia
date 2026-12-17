@@ -145,7 +145,7 @@ export const EmailService = {
 
     return sendEmail({
       to: input.to,
-      subject: "Prayer request received — FaithConnectHub",
+      subject: "Prayer request received — FaithSouls",
       react: PrayerConfirmationEmail({
         userName: input.userName,
         prayerTitle: input.prayerTitle,

@@ -26,6 +26,17 @@ function neonHostname(connectionString: string): string | null {
   return connectionString.match(NEON_HOST)?.groups?.host ?? null;
 }
 
+/** Neon/RDS pooler hosts share backends; node-pg can use a few clients per isolate. */
+export function isPooledDatabaseHost(host: string | undefined | null): boolean {
+  if (!host) return false;
+  const normalized = host.trim().toLowerCase();
+  return normalized.includes("-pooler") || normalized.includes(".pooler.");
+}
+
+export function serverlessPgPoolMax(host: string | undefined | null): number {
+  return isPooledDatabaseHost(host) ? 4 : 2;
+}
+
 function readRdsCaBundle(): string {
   const certificatePath = join(process.cwd(), "global-bundle.pem");
   return readFileSync(certificatePath, "utf8");

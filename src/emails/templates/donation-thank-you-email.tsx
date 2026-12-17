@@ -25,7 +25,7 @@ export function DonationThankYouEmail({
           ["Reference", donationId],
         ]}
       />
-      <EmailNote>This note confirms the gift recorded by FaithConnectHub. It is not a tax invoice.</EmailNote>
+      <EmailNote>This note confirms the gift recorded by FaithSouls. It is not a tax invoice.</EmailNote>
     </EmailLayout>
   );
 }

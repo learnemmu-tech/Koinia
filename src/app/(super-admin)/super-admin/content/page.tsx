@@ -68,7 +68,7 @@ export default async function SuperAdminPlatformContentPage({
     <div className="space-y-6">
       <SuperAdminPageHeader
         title="Platform Content"
-        description="Public showcase content owned by FaithConnectHub. These records are never visible inside a customer's organization workspace."
+        description="Public showcase content owned by FaithSouls. These records are never visible inside a customer's organization workspace."
         actions={<PlatformContentCreateMenu />}
       />
 

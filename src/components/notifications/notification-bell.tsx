@@ -51,6 +51,7 @@ function NotificationTypeIcon({
     case "sermon":
       return <Church className={className} aria-hidden />;
     case "event":
+    case "event_invitation":
       return <CalendarDays className={className} aria-hidden />;
     case "prayer":
     case "prayer_request_submitted":

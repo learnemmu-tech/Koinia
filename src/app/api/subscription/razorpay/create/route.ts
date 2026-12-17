@@ -60,11 +60,13 @@ export async function POST(request: Request) {
       planId?: string;
       organizationId?: string;
       requestId?: string;
+      billingInterval?: string;
     };
     const planId = body.planId;
     if (planId !== "starter" && planId !== "professional") {
       return NextResponse.json({ error: "Unsupported subscription plan." }, { status: 400 });
     }
+    const billingInterval = body.billingInterval === "yearly" ? "yearly" : "monthly";
 
     const auth = await requireBillingAdmin(request, body.organizationId);
     const rateLimit = await rateLimitSubscriptionRequest(auth.appUserId);
@@ -78,7 +80,10 @@ export async function POST(request: Request) {
     const existing = await getOrganizationSubscription(auth.organizationId);
     let startAt: number | undefined;
     if (hasOpenRazorpaySubscription(existing)) {
-      if (existing?.planId === planId) {
+      if (
+        existing?.planId === planId &&
+        (existing.billingInterval ?? "monthly") === billingInterval
+      ) {
         return NextResponse.json(
           { error: "A subscription for this plan already exists." },
           { status: 409 }
@@ -139,6 +144,7 @@ export async function POST(request: Request) {
         mode: "scheduled_change",
         subscriptionId: claim.attempt.providerSubscriptionId,
         planId,
+        billingInterval,
         message:
           "Your plan change is already scheduled for the end of the current billing period. Starter access continues until then.",
       });
@@ -149,6 +155,7 @@ export async function POST(request: Request) {
         key: getRazorpayPublicKey(),
         subscriptionId: claim.attempt.providerSubscriptionId,
         planId,
+        billingInterval,
         prefill,
       });
     }
@@ -179,6 +186,7 @@ export async function POST(request: Request) {
     const subscription = await createRazorpaySubscription({
       organizationId: auth.organizationId,
       planId,
+      billingInterval,
       customerId,
       notifyEmail: prefill.email,
       notifyPhone: prefill.contact,
@@ -196,6 +204,7 @@ export async function POST(request: Request) {
       key: getRazorpayPublicKey(),
       subscriptionId: subscription.id,
       planId,
+      billingInterval,
       prefill,
     });
   } catch (error) {

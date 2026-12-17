@@ -223,7 +223,7 @@ export const BROWSE_NAV_ITEMS: AppNavItem[] = [
   ...COMMUNITY_NAV_ITEMS.filter((item) => item.href !== "/favorites"),
 ];
 
-/** Public FaithConnectHub showcase browse links — no tenant-only features. */
+/** Public FaithSouls showcase browse links — no tenant-only features. */
 export const PUBLIC_BROWSE_NAV_ITEMS: AppNavItem[] = [
   ...CONTENT_NAV_ITEMS.filter((item) => item.href !== "/books"),
   ...COMMUNITY_NAV_ITEMS.filter((item) => item.href === "/donations"),

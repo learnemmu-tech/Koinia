@@ -1,9 +1,10 @@
 import "server-only";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { bookOrders, books, users } from "@/db/schema";
+import { bookOrders, bookPhysicalEditions, books, users } from "@/db/schema";
+import { physicalRequestFitsListedStock } from "@/lib/books/access";
 import type { BookAdminScope } from "@/lib/books/admin-scope";
 import type { UpdateFulfillmentInput } from "@/lib/books/validation";
 import { isPostgresUuid } from "@/lib/postgres/uuid";
@@ -74,6 +75,13 @@ function nextOrderNumber(): string {
   return `BK-${stamp}-${rand}`;
 }
 
+export class BookStockUnavailableError extends Error {
+  constructor(message = "Not enough stock for this quantity.") {
+    super(message);
+    this.name = "BookStockUnavailableError";
+  }
+}
+
 export async function createBookOrder(input: {
   organizationId: string;
   churchId: string;
@@ -94,35 +102,80 @@ export async function createBookOrder(input: {
   country: string;
   notes?: string | null;
 }): Promise<BookOrderRecord> {
-  const [created] = await db
-    .insert(bookOrders)
-    .values({
-      organizationId: input.organizationId,
-      churchId: input.churchId,
-      bookId: input.bookId,
-      buyerUserId: input.buyerUserId,
-      orderNumber: nextOrderNumber(),
-      quantity: input.quantity,
-      currency: input.currency,
-      subtotalCents: input.subtotalCents,
-      shippingCents: input.shippingCents,
-      totalCents: input.totalCents,
-      paymentStatus: "pending",
-      fulfillmentStatus: "pending",
-      shippingName: input.shippingName,
-      shippingPhone: input.shippingPhone,
-      addressLine1: input.addressLine1,
-      addressLine2: input.addressLine2?.trim() || null,
-      city: input.city,
-      region: input.region,
-      postalCode: input.postalCode,
-      country: input.country,
-      notes: input.notes?.trim() || null,
-    })
-    .returning();
+  const createdId = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select id from book_physical_editions where book_id = ${input.bookId}::uuid for update`
+    );
 
-  if (!created) throw new Error("Could not create the order.");
-  const order = await getBookOrderById(created.id);
+    const [edition] = await tx
+      .select({
+        stockQuantity: bookPhysicalEditions.stockQuantity,
+        isActive: bookPhysicalEditions.isActive,
+        shippingAvailable: bookPhysicalEditions.shippingAvailable,
+      })
+      .from(bookPhysicalEditions)
+      .where(eq(bookPhysicalEditions.bookId, input.bookId))
+      .limit(1);
+
+    if (!edition || !edition.isActive || !edition.shippingAvailable) {
+      throw new BookStockUnavailableError();
+    }
+
+    const [usage] = await tx
+      .select({
+        outstanding: sql<string>`coalesce(sum(${bookOrders.quantity}), 0)`,
+      })
+      .from(bookOrders)
+      .where(
+        and(
+          eq(bookOrders.bookId, input.bookId),
+          ne(bookOrders.fulfillmentStatus, "cancelled")
+        )
+      );
+
+    const outstanding = Number(usage?.outstanding ?? 0);
+    if (
+      !physicalRequestFitsListedStock(
+        edition.stockQuantity,
+        outstanding,
+        input.quantity
+      )
+    ) {
+      throw new BookStockUnavailableError();
+    }
+
+    const [created] = await tx
+      .insert(bookOrders)
+      .values({
+        organizationId: input.organizationId,
+        churchId: input.churchId,
+        bookId: input.bookId,
+        buyerUserId: input.buyerUserId,
+        orderNumber: nextOrderNumber(),
+        quantity: input.quantity,
+        currency: input.currency,
+        subtotalCents: input.subtotalCents,
+        shippingCents: input.shippingCents,
+        totalCents: input.totalCents,
+        paymentStatus: "pending",
+        fulfillmentStatus: "pending",
+        shippingName: input.shippingName,
+        shippingPhone: input.shippingPhone,
+        addressLine1: input.addressLine1,
+        addressLine2: input.addressLine2?.trim() || null,
+        city: input.city,
+        region: input.region,
+        postalCode: input.postalCode,
+        country: input.country,
+        notes: input.notes?.trim() || null,
+      })
+      .returning({ id: bookOrders.id });
+
+    if (!created) throw new Error("Could not create the order.");
+    return created.id;
+  });
+
+  const order = await getBookOrderById(createdId);
   if (!order) throw new Error("Could not load the created order.");
   return order;
 }

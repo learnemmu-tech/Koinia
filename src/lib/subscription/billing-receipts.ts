@@ -94,7 +94,7 @@ export async function recordPaidRazorpayInvoices({
           receiptNumber: receiptNumberForPayment(paymentId, paidAt),
           description:
             invoice.description?.trim() ||
-            "FaithConnectHub subscription payment",
+            "FaithSouls subscription payment",
           amountMinor: invoice.amount,
           currency: invoice.currency.toUpperCase(),
           status: "paid",

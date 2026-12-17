@@ -1,9 +1,9 @@
 /**
- * FaithConnectHub product facts for Shepherd — only features that exist today.
+ * FaithSouls product facts for Shepherd — only features that exist today.
  * Do not invent routes or capabilities here.
  */
 export const FAITHCONNECTHUB_PRODUCT_CONTEXT = `
-FaithConnectHub is a church digital platform. Authenticated users can:
+FaithSouls is a church digital platform. Authenticated users can:
 
 Workspace & membership
 - Create a church workspace through onboarding (/onboarding, /signup)

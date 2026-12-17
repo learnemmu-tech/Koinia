@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { headers } from "next/headers";
 
 import { PUBLIC_PLATFORM_CONTENT_QUERY } from "@/lib/content/content-scope";
 import { getActiveDonationCampaignsCached } from "@/lib/cached-donation-data";
@@ -9,12 +10,25 @@ import {
   getPublishedSongsCached,
 } from "@/lib/cached-worship-data";
 import { listPublishedCatalogBooks } from "@/lib/postgres/books";
+import {
+  MARKETING_ORIGIN,
+  MARKETING_PUBLIC_PATHS,
+  isMarketingApexHost,
+} from "@/lib/marketing/host-routing";
 import { STATIC_SITEMAP_PATHS } from "@/lib/seo";
 import { absoluteUrl } from "@/lib/utils";
 
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (isMarketingApexHost((await headers()).get("host") ?? "")) {
+    return MARKETING_PUBLIC_PATHS.map((path) => ({
+      url: path === "/" ? MARKETING_ORIGIN : `${MARKETING_ORIGIN}${path}`,
+      changeFrequency: "monthly",
+      priority: path === "/" ? 1 : 0.8,
+    }));
+  }
+
   const [songs, sermons, articles, eventsGrouped, campaigns, books] = await Promise.all([
     getPublishedSongsCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
     getPublishedSermonsCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),

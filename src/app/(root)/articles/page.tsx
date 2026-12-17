@@ -16,7 +16,7 @@ export const revalidate = 60;
 export const metadata: Metadata = buildPageMetadata({
   title: "Christian Articles & Resources",
   description:
-    "Read faith-building Christian articles and devotional resources on FaithConnectHub for daily encouragement and spiritual growth.",
+    "Read faith-building Christian articles and devotional resources on FaithSouls for daily encouragement and spiritual growth.",
   path: "/articles",
   keywords: ["Christian articles", "devotional reading", "faith resources", "biblical articles"],
 });

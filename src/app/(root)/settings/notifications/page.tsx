@@ -17,7 +17,7 @@ export default function EmailNotificationsSettingsPage() {
           </h2>
 
           <p className="text-sm text-muted-foreground">
-            Choose which transactional emails you receive from FaithConnectHub.
+            Choose which transactional emails you receive from FaithSouls.
             Account security emails cannot be disabled.
           </p>
         </div>

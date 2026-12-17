@@ -17,8 +17,11 @@ export {
   formatPlanPrice,
   getNextPlan,
   getPlan,
+  getPlanComparisonGroups,
   getPlanComparisonRows,
+  isPlanPromotionActive,
   PLAN_ORDER,
+  PLAN_PROMOTION,
   PLANS,
 } from "./plans";
 export {

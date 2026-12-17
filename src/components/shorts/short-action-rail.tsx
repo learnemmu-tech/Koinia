@@ -139,7 +139,7 @@ export function ShortActionRail({
     const url = `${window.location.origin}/shorts?short=${short.id}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "FaithConnectHub Short", url });
+        await navigator.share({ title: "FaithSouls Short", url });
         return;
       } catch {
         // fall through to copy

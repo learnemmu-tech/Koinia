@@ -11,7 +11,7 @@ import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildPageMetadata({
   title: "Privacy Policy",
   description:
-    "Privacy Policy for FaithConnectHub. Learn how we collect, use, and protect your information across worship content, prayer, donations, and community features.",
+    "Privacy Policy for FaithSouls. Learn how we collect, use, and protect your information across worship content, prayer, donations, and community features.",
   path: "/privacy",
   keywords: ["privacy policy", "data protection", "Christian platform privacy", "user data"],
 });
@@ -32,7 +32,7 @@ const sections: LegalSection[] = [
     title: "User Accounts",
     icon: "👤",
     paragraphs: [
-      "When you register for an account on FaithConnectHub, we collect information necessary to create and maintain your account, including:",
+      "When you register for an account on FaithSouls, we collect information necessary to create and maintain your account, including:",
     ],
     list: [
       "Your name and email address",
@@ -48,7 +48,7 @@ const sections: LegalSection[] = [
     title: "Authentication",
     icon: "🔐",
     paragraphs: [
-      "FaithConnectHub uses secure authentication services to verify your identity and protect your account. Depending on how you sign in, we may process:",
+      "FaithSouls uses secure authentication services to verify your identity and protect your account. Depending on how you sign in, we may process:",
     ],
     list: [
       "Email address and password credentials for email-based authentication",
@@ -79,7 +79,7 @@ const sections: LegalSection[] = [
     title: "Prayer Requests",
     icon: "🙏",
     paragraphs: [
-      "When you submit a prayer request through FaithConnectHub, we collect and store the content you provide, which may include:",
+      "When you submit a prayer request through FaithSouls, we collect and store the content you provide, which may include:",
     ],
     list: [
       "Prayer request title and description",
@@ -94,7 +94,7 @@ const sections: LegalSection[] = [
     title: "Donations",
     icon: "💝",
     paragraphs: [
-      "When you participate in donation campaigns on FaithConnectHub, we may collect:",
+      "When you participate in donation campaigns on FaithSouls, we may collect:",
     ],
     list: [
       "Donor name and email address",
@@ -104,7 +104,7 @@ const sections: LegalSection[] = [
       "Optional messages or notes accompanying your donation",
     ],
     footer:
-      "Payment processing may be handled by third-party payment providers. FaithConnectHub does not store full payment card numbers on its servers. Payment providers process transactions according to their own privacy and security policies.",
+      "Payment processing may be handled by third-party payment providers. FaithSouls does not store full payment card numbers on its servers. Payment providers process transactions according to their own privacy and security policies.",
   },
   {
     title: "Notifications",
@@ -125,7 +125,7 @@ const sections: LegalSection[] = [
     title: "Search Activity",
     icon: "🔍",
     paragraphs: [
-      "FaithConnectHub provides global search across songs, sermons, articles, events, and other platform content. When you use search features, we may process:",
+      "FaithSouls provides global search across songs, sermons, articles, events, and other platform content. When you use search features, we may process:",
     ],
     list: [
       "Search queries and terms entered",
@@ -154,7 +154,7 @@ const sections: LegalSection[] = [
     title: "Recently Viewed Content",
     icon: "🕐",
     paragraphs: [
-      "To enhance your experience, FaithConnectHub may record recently viewed content associated with your account, including:",
+      "To enhance your experience, FaithSouls may record recently viewed content associated with your account, including:",
     ],
     list: [
       "Content type and identifier (song, sermon, article, or similar)",
@@ -168,7 +168,7 @@ const sections: LegalSection[] = [
     title: "Data Storage",
     icon: "🗄️",
     paragraphs: [
-      "FaithConnectHub stores data using secure cloud infrastructure and database services. Your information may be stored in the following categories:",
+      "FaithSouls stores data using secure cloud infrastructure and database services. Your information may be stored in the following categories:",
     ],
     list: [
       "Account and profile records",
@@ -217,7 +217,7 @@ const sections: LegalSection[] = [
     title: "Third-Party Services",
     icon: "🔗",
     paragraphs: [
-      "FaithConnectHub relies on trusted third-party services to operate the Platform, including cloud hosting, authentication, analytics, and payment processing providers. These services may process data on our behalf according to their own privacy policies.",
+      "FaithSouls relies on trusted third-party services to operate the Platform, including cloud hosting, authentication, analytics, and payment processing providers. These services may process data on our behalf according to their own privacy policies.",
       "We encourage you to review the privacy policies of any third-party services you interact with through the Platform.",
     ],
   },
@@ -233,7 +233,7 @@ const sections: LegalSection[] = [
     icon: "📝",
     paragraphs: [
       'We may update this Privacy Policy from time to time to reflect changes in our practices, technology, or legal requirements. When we make material changes, we will update the "Last Updated" date at the top of this page and may provide additional notice through the Platform.',
-      "Your continued use of FaithConnectHub after changes become effective constitutes acceptance of the updated Privacy Policy.",
+      "Your continued use of FaithSouls after changes become effective constitutes acceptance of the updated Privacy Policy.",
     ],
   },
   {
@@ -261,7 +261,7 @@ export default function PrivacyPage() {
       />
       <LegalDocumentPage
       title="Privacy Policy"
-      description="How FaithConnectHub collects, uses, and protects your personal information across worship content, prayer, donations, and community features."
+      description="How FaithSouls collects, uses, and protects your personal information across worship content, prayer, donations, and community features."
       headerIcon="🔒"
       effectiveDate={EFFECTIVE_DATE}
       lastUpdated={EFFECTIVE_DATE}

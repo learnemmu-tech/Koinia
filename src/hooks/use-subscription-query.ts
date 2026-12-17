@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { firebaseAuth } from "@/lib/firebase-auth-service";
+import { QUERY_STALE_TIME } from "@/lib/react-query-config";
 import type { SubscriptionSnapshot } from "@/types/subscription";
 
 async function fetchSubscription(
@@ -36,8 +37,8 @@ export function useSubscriptionQuery(organizationId: string | null | undefined) 
     queryKey: ["subscription", organizationId],
     queryFn: () => fetchSubscription(organizationId!),
     enabled,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
-    refetchOnMount: "always",
+    staleTime: QUERY_STALE_TIME,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 }

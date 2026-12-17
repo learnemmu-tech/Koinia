@@ -147,6 +147,7 @@ export function createEventFormSchema(initialEventDate?: string) {
       .trim()
       .min(1, "Location is required."),
     status: z.enum(["draft", "published"]),
+    inviteOtherChurches: z.boolean().default(false),
   });
 }
 

@@ -21,6 +21,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -164,7 +165,8 @@ export function AddDonationCampaignModal({
         title: values.title.trim(),
         description: values.description.trim(),
         targetAmount: values.targetAmount,
-        currency: values.currency,
+        currency:
+          contentScope === "platform_public" ? values.currency : ("INR" as const),
         status: values.status,
         bannerImage: initialCampaign?.bannerImage ?? "",
       };
@@ -328,9 +330,9 @@ export function AddDonationCampaignModal({
                   <FormItem>
                     <FormLabel>{tForms("currency")}</FormLabel>
                     <Select
-                      disabled={loading}
+                      disabled={loading || contentScope !== "platform_public"}
                       onValueChange={field.onChange}
-                      value={field.value}
+                      value={contentScope === "platform_public" ? field.value : "INR"}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -339,8 +341,16 @@ export function AddDonationCampaignModal({
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="INR">INR</SelectItem>
+                        {contentScope === "platform_public" ?
+                          <SelectItem value="USD">USD</SelectItem>
+                        : null}
                       </SelectContent>
                     </Select>
+                    {contentScope !== "platform_public" ?
+                      <FormDescription>
+                        {t("churchCurrencyHint")}
+                      </FormDescription>
+                    : null}
                     <FormMessage />
                   </FormItem>
                 )}

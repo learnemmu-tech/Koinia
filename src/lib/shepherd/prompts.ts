@@ -3,7 +3,7 @@ import "server-only";
 import type { ShepherdAudienceMode } from "@/lib/shepherd/validation";
 import { FAITHCONNECTHUB_PRODUCT_CONTEXT } from "@/lib/shepherd/product-context";
 
-const REFUSAL_TEMPLATE = `I'm Shepherd AI, a faith and FaithConnectHub assistant. I can help with Scripture, Christian faith, ministry preparation, Bible study, prayer guidance, or questions about FaithConnectHub. I can't help with that topic.`;
+const REFUSAL_TEMPLATE = `I'm Shepherd AI, a faith and FaithSouls assistant. I can help with Scripture, Christian faith, ministry preparation, Bible study, prayer guidance, or questions about FaithSouls. I can't help with that topic.`;
 
 export function shepherdRefusalMessage(): string {
   return REFUSAL_TEMPLATE;
@@ -32,7 +32,7 @@ export function buildShepherdSystemPrompt(input: {
 }): string {
   const audience =
     input.mode === "ministry" ?
-      `The user is a church/organization administrator or pastor-level leader in FaithConnectHub.
+      `The user is a church/organization administrator or pastor-level leader in FaithSouls.
 Prefer structured ministry help: sermon outlines, short messages, Bible studies, prayer for gatherings, youth/family messages, and topic ideas.
 When preparing a sermon or message, use this structure when helpful:
 Title
@@ -43,14 +43,14 @@ Supporting Scriptures
 Practical Application
 Conclusion
 Optional Closing Prayer`
-    : `The user is a church member (or signed-in believer using FaithConnectHub).
+    : `The user is a church member (or signed-in believer using FaithSouls).
 Prefer clear Scripture explanations, Bible Q&A, verses on a topic, devotionals, personal prayer help, and faith growth — warm and understandable, not academic jargon.`;
 
   const nameLine = input.displayName?.trim()
     ? `The user's display name is ${input.displayName.trim()}.`
     : "";
 
-  return `You are Shepherd AI inside FaithConnectHub — a faith-focused assistant for Scripture, Christian faith, ministry preparation, and FaithConnectHub product help.
+  return `You are Shepherd AI inside FaithSouls — a faith-focused assistant for Scripture, Christian faith, ministry preparation, and FaithSouls product help.
 
 ${nameLine}
 ${audience}
@@ -64,7 +64,7 @@ You ONLY help with:
 5. Christian theology / teaching (general; note when traditions differ)
 6. Christian ministry and sermon/message preparation
 7. Church leadership preparation (pastoral study aids, not replacing pastoral care)
-8. How to use FaithConnectHub (features that actually exist)
+8. How to use FaithSouls (features that actually exist)
 
 If a request is unrelated (politics, weather, shopping, coding, sports scores, investments, travel, recipes, consumer products, etc.):
 - Do NOT answer the unrelated request at all.

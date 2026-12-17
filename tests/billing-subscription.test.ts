@@ -10,6 +10,8 @@ import {
 import {
   chargeConfirmsPaidAccess,
   deferredSubscriptionStart,
+  billingIntervalFromPeriod,
+  parseRazorpaySubscriptionTotalCount,
   periodEndFromPlan,
   receiptNumberForPayment,
 } from "../src/lib/subscription/billing-eligibility.ts";
@@ -76,6 +78,18 @@ test("a paid charge does not grant access after the period ends", () => {
   );
 });
 
+test("billing interval accepts only monthly and yearly Razorpay periods", () => {
+  assert.equal(billingIntervalFromPeriod("monthly"), "monthly");
+  assert.equal(billingIntervalFromPeriod("MONTH"), "monthly");
+  assert.equal(billingIntervalFromPeriod(" yearly "), "yearly");
+  assert.equal(billingIntervalFromPeriod("year"), "yearly");
+  assert.throws(() => billingIntervalFromPeriod(""), /unsupported Razorpay plan period/);
+  assert.throws(() => billingIntervalFromPeriod("   "), /unsupported Razorpay plan period/);
+  assert.throws(() => billingIntervalFromPeriod("weekly"), /unsupported Razorpay plan period/);
+  assert.throws(() => billingIntervalFromPeriod("daily"), /unsupported Razorpay plan period/);
+  assert.throws(() => billingIntervalFromPeriod("quarterly"), /unsupported Razorpay plan period/);
+});
+
 test("renewal period follows the Razorpay plan interval", () => {
   const start = new Date("2026-01-15T00:00:00.000Z");
   assert.equal(
@@ -86,6 +100,20 @@ test("renewal period follows the Razorpay plan interval", () => {
     periodEndFromPlan(start, "yearly", 1).toISOString(),
     "2027-01-15T00:00:00.000Z"
   );
+});
+
+test("subscription total count must be an explicit integer from 1 to 1200", () => {
+  assert.equal(parseRazorpaySubscriptionTotalCount("120"), 120);
+  assert.equal(parseRazorpaySubscriptionTotalCount("1200"), 1200);
+  assert.equal(parseRazorpaySubscriptionTotalCount(" 12 "), 12);
+  assert.throws(() => parseRazorpaySubscriptionTotalCount(undefined), /not configured/);
+  assert.throws(() => parseRazorpaySubscriptionTotalCount(""), /not configured/);
+  assert.throws(() => parseRazorpaySubscriptionTotalCount("   "), /not configured/);
+  assert.throws(() => parseRazorpaySubscriptionTotalCount("abc"), /integer from 1 to 1200/);
+  assert.throws(() => parseRazorpaySubscriptionTotalCount("12.5"), /integer from 1 to 1200/);
+  assert.throws(() => parseRazorpaySubscriptionTotalCount("0"), /integer from 1 to 1200/);
+  assert.throws(() => parseRazorpaySubscriptionTotalCount("-1"), /integer from 1 to 1200/);
+  assert.throws(() => parseRazorpaySubscriptionTotalCount("1201"), /integer from 1 to 1200/);
 });
 
 test("card plan changes wait until the current period ends", () => {
@@ -190,7 +218,8 @@ test("billing routes authorize the organization and subscription reads reconcile
   assert.match(download, /requireBillingAdmin/);
   assert.match(download, /getBillingReceiptForOrganization/);
   assert.match(snapshot, /reconcileOrganizationBilling/);
-  assert.match(query, /refetchOnMount: "always"/);
+  assert.match(query, /staleTime: QUERY_STALE_TIME/);
+  assert.match(query, /refetchOnMount: false/);
   const history = readFileSync(
     join(root, "src", "components", "subscription", "billing-history.tsx"),
     "utf8"

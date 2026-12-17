@@ -33,7 +33,6 @@ import { getActiveTemplateForChurch } from "@/lib/postgres/church-websites";
 import {
   getChurchMembershipRow,
   getOrgMembershipRow,
-  listChurchMembershipsForUser,
 } from "@/lib/postgres/session";
 import { postgresUuidOrEmpty } from "@/lib/postgres/uuid";
 import type { TemplateId } from "@/lib/templates/types";
@@ -210,27 +209,35 @@ export const resolveAuthenticatedChurchScope = cache(
     const fromCookie = await tryChurchId(cookieId);
     if (fromCookie) return fromCookie;
 
-    const memberships = await listChurchMembershipsForUser(appUser.id);
-    const activeMemberships = memberships.filter((row) => row.status === "active");
-    const accessibleIds: string[] = [];
-
-    for (const membership of activeMemberships) {
-      const churchId = postgresUuidOrEmpty(membership.churchId);
-      if (!churchId) continue;
-      const church = await getChurchById(churchId);
-      if (!church?.isActive) continue;
-      const organizationId =
-        church.organizationId?.trim() ||
-        membership.organizationId?.trim() ||
-        profileOrganizationId;
-      if (!organizationId) continue;
-      const orgAllowed = await organizationAllowsWorkspaceAccess(
-        organizationId,
-        appUser.platformRole
+    const membershipRows = await db
+      .select({
+        churchId: churches.id,
+        churchOrganizationId: churches.organizationId,
+        churchIsActive: churches.isActive,
+        organizationStatus: organizations.status,
+      })
+      .from(churchMemberships)
+      .innerJoin(churches, eq(churches.id, churchMemberships.churchId))
+      .leftJoin(organizations, eq(organizations.id, churches.organizationId))
+      .where(
+        and(
+          eq(churchMemberships.userId, appUser.id),
+          eq(churchMemberships.status, "active")
+        )
       );
-      if (!orgAllowed) continue;
-      accessibleIds.push(church.id);
-    }
+
+    const accessibleIds = membershipRows
+      .filter((row) => {
+        if (!row.churchIsActive) return false;
+        const organizationId =
+          row.churchOrganizationId?.trim() || profileOrganizationId;
+        if (!organizationId) return false;
+        return canAccessOrganizationWorkspace({
+          platformRole: appUser.platformRole,
+          organizationStatus: row.organizationStatus,
+        });
+      })
+      .map((row) => row.churchId);
 
     const picked = pickCurrentChurchId({
       profileChurchId,
@@ -267,12 +274,20 @@ export const resolveCurrentMemberChurchContext = cache(
       };
     }
 
-    const church = await getChurchById(resolved.churchId);
+    const organizationHint = resolved.organizationId?.trim() || "";
+    const [church, hintedTemplate] = await Promise.all([
+      getChurchById(resolved.churchId),
+      organizationHint
+        ? getActiveTemplateForChurch(resolved.churchId, organizationHint)
+        : Promise.resolve(null),
+    ]);
     const organizationId =
       church?.organizationId?.trim() || resolved.organizationId;
     const activeTemplate =
       church && organizationId
-        ? await getActiveTemplateForChurch(church.id, organizationId)
+        ? organizationId === organizationHint
+          ? hintedTemplate
+          : await getActiveTemplateForChurch(church.id, organizationId)
         : null;
 
     return {

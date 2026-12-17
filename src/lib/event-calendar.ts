@@ -36,7 +36,7 @@ export function buildIcsContent(event: FirebaseEvent): string {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//FaithConnectHub//Events//EN",
+    "PRODID:-//FaithSouls//Events//EN",
     "BEGIN:VEVENT",
     `UID:${event.id}@faithconnecthub`,
     `DTSTAMP:${now}`,

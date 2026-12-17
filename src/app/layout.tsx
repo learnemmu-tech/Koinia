@@ -8,15 +8,19 @@ import type { ThemeConfig } from "@/types";
 import { ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { CookieConsent } from "@/components/cookies/cookie-consent";
+import { PublicRootShell } from "@/components/public-root-shell";
+import { RootClientShell } from "@/components/root-client-shell";
 
 import { siteConfig } from "@/config/site";
 import { LOCALE_COOKIE, parseLocale } from "@/i18n/config";
 import { getMessagesForLocale } from "@/i18n/messages";
+import { I18nProvider } from "@/i18n/provider";
 import { POST_AUTH_CONTINUE_HOME, CREATE_WORKSPACE_PATH } from "@/lib/auth/auth-paths";
 import { env } from "@/lib/env";
 import { SEO_KEYWORDS } from "@/lib/seo";
 import { readActiveChurchIdFromCookieValue, ACTIVE_CHURCH_COOKIE_NAME } from "@/lib/church-cookies";
 import { resolveActiveChurchId } from "@/lib/church-server";
+import { isMarketingInternalPath } from "@/lib/marketing/host-routing";
 import { logNavStage } from "@/lib/nav-trace";
 import * as fonts from "@/lib/fonts";
 import { absoluteUrl, cn } from "@/lib/utils";
@@ -50,6 +54,29 @@ export default async function RootLayout({ children, modal }: RootLayoutProps) {
     cookieStore.get(ACTIVE_CHURCH_COOKIE_NAME)?.value
   );
   const pathname = headerStore.get("x-koinia-pathname") ?? "";
+  if (isMarketingInternalPath(pathname)) {
+    const marketingLocale = parseLocale(cookieStore.get(LOCALE_COOKIE)?.value);
+    return (
+      <html
+        lang={marketingLocale}
+        className={cn(fonts.fontSans.variable, notoSansTelugu.variable)}
+      >
+        <body
+          className={cn(
+            fonts.fontSans.variable,
+            fonts.fontHeading.variable,
+            notoSansTelugu.variable,
+            "min-h-screen bg-background font-sans text-foreground antialiased"
+          )}
+        >
+          <I18nProvider initialLocale={marketingLocale} messages={getMessagesForLocale(marketingLocale)}>
+            {children}
+          </I18nProvider>
+          <CookieConsent umamiWebsiteId={env.UMAMI_WEBSITE_ID} />
+        </body>
+      </html>
+    );
+  }
   const anonymousPublicChurch =
     pathname.startsWith("/c/") && headerStore.get("x-koinia-session") !== "1";
   let initialActiveChurchId = cookieChurchId;
@@ -78,9 +105,7 @@ export default async function RootLayout({ children, modal }: RootLayoutProps) {
     churchFromCookie: Boolean(cookieChurchId),
   });
   const locale = parseLocale(cookieStore.get(LOCALE_COOKIE)?.value);
-  const Shell = anonymousPublicChurch
-    ? (await import("@/components/public-root-shell")).PublicRootShell
-    : (await import("@/components/root-client-shell")).RootClientShell;
+  const Shell = anonymousPublicChurch ? PublicRootShell : RootClientShell;
 
   return (
       <html
