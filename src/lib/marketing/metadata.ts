@@ -6,7 +6,7 @@ export function marketingUrl(path: string): string {
   return path === "/" ? MARKETING_ORIGIN : `${MARKETING_ORIGIN}${path}`;
 }
 
-/** Metadata for apex marketing pages. Canonicals always use https://faithsouls.com. */
+/** Metadata for marketing pages. Canonicals always use https://www.faithsouls.com. */
 export function buildMarketingMetadata(options: {
   title: string;
   description: string;

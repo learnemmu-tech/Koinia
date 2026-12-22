@@ -14,6 +14,7 @@ import {
   MARKETING_ORIGIN,
   MARKETING_PUBLIC_PATHS,
   isMarketingApexHost,
+  isMarketingWwwHost,
 } from "@/lib/marketing/host-routing";
 import { STATIC_SITEMAP_PATHS } from "@/lib/seo";
 import { absoluteUrl } from "@/lib/utils";
@@ -21,7 +22,8 @@ import { absoluteUrl } from "@/lib/utils";
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  if (isMarketingApexHost((await headers()).get("host") ?? "")) {
+  const host = (await headers()).get("host") ?? "";
+  if (isMarketingApexHost(host)) {
     return MARKETING_PUBLIC_PATHS.map((path) => ({
       url: path === "/" ? MARKETING_ORIGIN : `${MARKETING_ORIGIN}${path}`,
       changeFrequency: "monthly",
@@ -41,9 +43,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     listPublishedCatalogBooks().catch(() => []),
   ]);
 
+  const marketingEntries: MetadataRoute.Sitemap = isMarketingWwwHost(host)
+    ? MARKETING_PUBLIC_PATHS.filter(
+        (path) => !STATIC_SITEMAP_PATHS.some((entry) => entry.path === path)
+      ).map((path) => ({
+        url: path === "/" ? MARKETING_ORIGIN : `${MARKETING_ORIGIN}${path}`,
+        changeFrequency: "monthly" as const,
+        priority: path === "/" ? 1 : 0.8,
+      }))
+    : [];
+
   const staticEntries: MetadataRoute.Sitemap = STATIC_SITEMAP_PATHS.map(
     ({ path, priority, changeFrequency }) => ({
-      url: absoluteUrl(path),
+      url: isMarketingWwwHost(host)
+        ? path === "/"
+          ? MARKETING_ORIGIN
+          : `${MARKETING_ORIGIN}${path}`
+        : absoluteUrl(path),
       lastModified: new Date(),
       changeFrequency,
       priority,
@@ -96,6 +112,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
 
   return [
+    ...marketingEntries,
     ...staticEntries,
     ...songEntries,
     ...sermonEntries,

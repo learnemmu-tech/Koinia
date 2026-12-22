@@ -1,4 +1,5 @@
 import { siteConfig } from "@/config/site";
+import { canonicalAppOrigin } from "@/lib/marketing/host-routing";
 
 function vercelDeploymentOrigin(): string | null {
   const host = process.env.VERCEL_URL?.trim();
@@ -12,14 +13,14 @@ function vercelDeploymentOrigin(): string | null {
  */
 export function resolveAppOrigin(origin?: string): string {
   const fromArg = origin?.trim();
-  if (fromArg) return fromArg.replace(/\/$/, "");
+  if (fromArg) return canonicalAppOrigin(fromArg);
 
   if (typeof window !== "undefined" && window.location.origin) {
     return window.location.origin.replace(/\/$/, "");
   }
 
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configured) return configured.replace(/\/$/, "");
+  if (configured) return canonicalAppOrigin(configured);
 
   const vercel = vercelDeploymentOrigin();
   if (vercel) return vercel;

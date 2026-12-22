@@ -20,7 +20,7 @@ import { TrialLifecycleEmail } from "@/emails/templates/trial-lifecycle-email";
 import { WelcomeEmail } from "@/emails/templates/welcome-email";
 import { emailConfig } from "@/lib/email/config";
 
-const sample = "https://app.faithsouls.com";
+const sample = "https://www.faithsouls.com";
 
 export const TEST_EMAIL_TYPES = [
   "welcome",

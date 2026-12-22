@@ -1,8 +1,31 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 
-import { MARKETING_ORIGIN, isMarketingApexHost } from "@/lib/marketing/host-routing";
+import {
+  MARKETING_ORIGIN,
+  isMarketingApexHost,
+  isMarketingWwwHost,
+} from "@/lib/marketing/host-routing";
 import { absoluteUrl } from "@/lib/utils";
+
+const APP_DISALLOW = [
+  "/admin",
+  "/admin-panel",
+  "/dashboard",
+  "/admin-secret-xyz789",
+  "/profile",
+  "/profile/",
+  "/settings",
+  "/favorites",
+  "/signin",
+  "/signup",
+  "/forgot-password",
+  "/onboarding",
+  "/super-admin",
+  "/auth/",
+  "/marketing",
+  "/api/",
+];
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const host = (await headers()).get("host") ?? "";
@@ -14,32 +37,16 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     };
   }
 
+  const canonical = isMarketingWwwHost(host);
   return {
     rules: [
       {
         userAgent: "*",
         allow: "/",
-        disallow: [
-          "/admin",
-          "/admin-panel",
-          "/dashboard",
-          "/admin-secret-xyz789",
-          "/profile",
-          "/profile/",
-          "/settings",
-          "/favorites",
-          "/signin",
-          "/signup",
-          "/forgot-password",
-          "/onboarding",
-          "/super-admin",
-          "/auth/",
-          "/marketing",
-          "/api/",
-        ],
+        disallow: APP_DISALLOW,
       },
     ],
-    sitemap: absoluteUrl("/sitemap.xml"),
-    host: absoluteUrl("/"),
+    sitemap: canonical ? `${MARKETING_ORIGIN}/sitemap.xml` : absoluteUrl("/sitemap.xml"),
+    host: canonical ? MARKETING_ORIGIN : absoluteUrl("/"),
   };
 }

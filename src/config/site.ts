@@ -1,9 +1,9 @@
+import { canonicalAppOrigin } from "@/lib/marketing/host-routing";
+
 export const DEFAULT_SONG_COVER = "/images/default-cover.png";
 
-/** Application origin. Marketing pages use MARKETING_ORIGIN instead. */
-const APP_ORIGIN = (
-  process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://app.faithsouls.com"
-).replace(/\/+$/, "");
+/** Application origin. Marketing and the signed-in app share the canonical www host. */
+const APP_ORIGIN = canonicalAppOrigin();
 
 export const siteConfig = {
   name: "FaithSouls",

@@ -3,9 +3,28 @@
  * Kept free of `@/` imports so middleware and node tests can load it directly.
  */
 
-export const MARKETING_ORIGIN = "https://faithsouls.com";
+/** Canonical public origin. Marketing and the signed-in app share this host. */
+export const MARKETING_ORIGIN = "https://www.faithsouls.com";
 export const MARKETING_APEX_HOST = "faithsouls.com";
 export const MARKETING_WWW_HOST = "www.faithsouls.com";
+/** Retired application host. Requests are sent to the canonical www origin. */
+export const RETIRED_APP_HOST = "app.faithsouls.com";
+
+/**
+ * Application origin for links and redirects.
+ * The retired app subdomain is never returned, even if an old env value is still set.
+ */
+export function canonicalAppOrigin(configured: string | undefined = process.env.NEXT_PUBLIC_APP_URL): string {
+  const raw = configured?.trim();
+  if (!raw) return MARKETING_ORIGIN;
+  try {
+    const url = new URL(raw);
+    if (url.hostname.toLowerCase() === RETIRED_APP_HOST) return MARKETING_ORIGIN;
+    return raw.replace(/\/+$/, "");
+  } catch {
+    return MARKETING_ORIGIN;
+  }
+}
 /** Local stand-in for the apex. Only honoured when NODE_ENV is `development`. */
 export const MARKETING_DEV_HOST = "faithsouls.test";
 
@@ -46,14 +65,15 @@ export type MarketingHostDecision =
   | { action: "redirect"; location: string };
 
 /**
- * Hosts that serve both the marketing site and the application: local
- * development and Vercel deployment URLs. Production app.faithsouls.com is not shared.
+ * Hosts that serve both the marketing site and the application: the canonical
+ * www host, local development, and Vercel deployment URLs.
  */
 export function isSharedMarketingHost(
   hostname: string,
   nodeEnv: string | undefined = process.env.NODE_ENV
 ): boolean {
   const host = normalizeHost(hostname);
+  if (host === MARKETING_WWW_HOST) return true;
   if (host.endsWith(".vercel.app")) return true;
   return nodeEnv === "development" && (host === "localhost" || host === "127.0.0.1");
 }
@@ -128,7 +148,7 @@ export function marketingInternalToPublic(pathname: string): string {
 
 /**
  * Decides how a request is handled before any Clerk or custom-domain logic.
- * `appOrigin` is the application origin (for example https://app.faithsouls.com).
+ * `appOrigin` is the application origin (https://www.faithsouls.com in production).
  */
 function isSafeToRewrite(method: string | undefined): boolean {
   const verb = (method ?? "GET").toUpperCase();
@@ -148,11 +168,18 @@ export function marketingHostDecision(input: {
   const { pathname, search } = input;
   const nodeEnv = input.nodeEnv ?? process.env.NODE_ENV;
   const host = normalizeHost(input.hostname);
-  const appOrigin = input.appOrigin.replace(/\/+$/, "");
   const canRewrite = isSafeToRewrite(input.method);
 
-  if (isMarketingWwwHost(host)) {
+  if (host === RETIRED_APP_HOST) {
     if (hasPrefix(pathname, WWW_PASSTHROUGH_PREFIXES)) return { action: "none" };
+    if (!canRewrite) return { action: "none" };
+    return { action: "redirect", location: `${MARKETING_ORIGIN}${pathname}${search}` };
+  }
+
+  if (isMarketingApexHost(host, nodeEnv) && host !== MARKETING_DEV_HOST) {
+    if (hasPrefix(pathname, WWW_PASSTHROUGH_PREFIXES)) return { action: "none" };
+    if (APEX_PASSTHROUGH_EXACT.has(pathname)) return { action: "none" };
+    if (!canRewrite) return { action: "none" };
     return { action: "redirect", location: `${MARKETING_ORIGIN}${pathname}${search}` };
   }
 
@@ -168,7 +195,7 @@ export function marketingHostDecision(input: {
     if (APEX_PASSTHROUGH_EXACT.has(pathname)) return { action: "none" };
     if (hasPrefix(pathname, APEX_PASSTHROUGH_PREFIXES)) return { action: "none" };
     if (looksLikeStaticFile(pathname)) return { action: "none" };
-    return { action: "redirect", location: `${appOrigin}${pathname}${search}` };
+    return { action: "none" };
   }
 
   if (isSharedMarketingHost(host, nodeEnv)) {

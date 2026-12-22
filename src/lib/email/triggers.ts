@@ -26,6 +26,7 @@ import {
 import { getSongArtistLine } from "@/lib/song-firestore";
 import type { WorkspaceType } from "@/types/organization";
 
+import { siteConfig } from "@/config/site";
 import { emailConfig, platformAdminNotificationRecipients } from "./config";
 import { dispatchEmail, EmailService } from "./index";
 import {
@@ -165,7 +166,7 @@ export function triggerWelcomeEmails(input: {
         Name: `${input.firstName ?? ""} ${input.lastName ?? ""}`.trim() || "—",
         Email: input.email,
       },
-      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.faithsouls.com"}/dashboard/users`,
+      actionUrl: `${siteConfig.url}/dashboard/users`,
     })
   );
 }
@@ -248,7 +249,7 @@ export function triggerPrayerSubmittedEmails(input: {
         Submitter: input.userName,
         Email: input.userEmail,
       },
-      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.faithsouls.com"}/dashboard/content?tab=prayers`,
+      actionUrl: `${siteConfig.url}/dashboard/content?tab=prayers`,
     })
   );
 }
@@ -403,7 +404,7 @@ export async function triggerDonationCompletedEmails(
         Campaign: campaignTitle,
         "Donation ID": donation.id,
       },
-      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.faithsouls.com"}/dashboard/content?tab=donations`,
+      actionUrl: `${siteConfig.url}/dashboard/content?tab=donations`,
     });
   } catch (error) {
     console.error("[email] donation trigger failed:", error);
@@ -443,7 +444,7 @@ export async function triggerEventRegistrationEmails(input: {
         Email: input.userEmail,
         Date: formatEventDate(event.eventDate),
       },
-      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.faithsouls.com"}/events/${event.id}`,
+      actionUrl: `${siteConfig.url}/events/${event.id}`,
     });
   } catch (error) {
     console.error("[email] event registration trigger failed:", error);
@@ -892,7 +893,7 @@ export function triggerJoinRequestNotification(input: {
         Name: input.memberName || "—",
         Email: input.memberEmail || "—",
       },
-      actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.faithsouls.com"}/dashboard/church-settings?tab=members`,
+      actionUrl: `${siteConfig.url}/dashboard/church-settings?tab=members`,
     });
   });
 }

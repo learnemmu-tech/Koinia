@@ -2,92 +2,141 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  canonicalAppOrigin,
   isMarketingApexHost,
   isMarketingInternalPath,
+  isSharedMarketingHost,
   marketingHostDecision,
   resolveSharedHostSession,
 } from "../src/lib/marketing/host-routing.ts";
 
-const APP = "https://app.faithsouls.com";
+const APP = "https://www.faithsouls.com";
 
 function decide(hostname: string, pathname: string, search = "", nodeEnv = "production") {
   return marketingHostDecision({ hostname, pathname, search, appOrigin: APP, nodeEnv });
 }
 
-test("apex marketing paths rewrite to the internal marketing route", () => {
-  assert.deepEqual(decide("faithsouls.com", "/"), { action: "rewrite", pathname: "/marketing" });
-  for (const path of ["/features", "/pricing", "/about", "/contact", "/faq"]) {
+test("canonical app origin never returns the retired app subdomain", () => {
+  assert.equal(canonicalAppOrigin(""), "https://www.faithsouls.com");
+  assert.equal(canonicalAppOrigin("https://app.faithsouls.com"), "https://www.faithsouls.com");
+  assert.equal(canonicalAppOrigin("https://app.faithsouls.com/"), "https://www.faithsouls.com");
+  assert.equal(canonicalAppOrigin("https://www.faithsouls.com/"), "https://www.faithsouls.com");
+  assert.equal(canonicalAppOrigin("http://localhost:3000"), "http://localhost:3000");
+});
+
+test("production apex redirects to www, preserving path and query", () => {
+  assert.deepEqual(decide("faithsouls.com", "/", "?ref=x"), {
+    action: "redirect",
+    location: "https://www.faithsouls.com/?ref=x",
+  });
+  for (const path of ["/features", "/pricing", "/signin", "/signup", "/dashboard", "/onboarding"]) {
     assert.deepEqual(decide("faithsouls.com", path), {
-      action: "rewrite",
-      pathname: `/marketing${path}`,
+      action: "redirect",
+      location: `https://www.faithsouls.com${path}`,
     });
   }
-  assert.deepEqual(decide("faithsouls.com", "/pricing/"), {
-    action: "rewrite",
-    pathname: "/marketing/pricing",
+  assert.deepEqual(decide("faithsouls.com", "/signin", "?callbackUrl=/dashboard"), {
+    action: "redirect",
+    location: "https://www.faithsouls.com/signin?callbackUrl=/dashboard",
+  });
+  assert.deepEqual(decide("faithsouls.com", "/dashboard/billing", "?tab=plans"), {
+    action: "redirect",
+    location: "https://www.faithsouls.com/dashboard/billing?tab=plans",
   });
 });
 
-test("apex passes through API, webhooks, Next internals, church sites, legal, and SEO files", () => {
+test("apex passes through API, webhooks, Next internals, and SEO files", () => {
   for (const path of [
     "/api/webhooks/razorpay",
     "/api/webhooks/stripe",
     "/api/contact",
     "/api/og",
+    "/trpc/example",
     "/_next/static/chunk.js",
-    "/c/grace-church",
-    "/c/grace-church/events",
-    "/legal",
-    "/legal/privacy",
     "/robots.txt",
     "/sitemap.xml",
-    "/images/logo.png",
+    "/manifest.webmanifest",
   ]) {
     assert.deepEqual(decide("faithsouls.com", path), { action: "none" }, path);
   }
 });
 
-test("apex redirects application paths to the app host with path and query", () => {
-  assert.deepEqual(decide("faithsouls.com", "/dashboard/billing", "?tab=plans"), {
-    action: "redirect",
-    location: "https://app.faithsouls.com/dashboard/billing?tab=plans",
-  });
-  for (const path of ["/signin", "/signup", "/onboarding", "/settings/billing", "/songs", "/auth/continue"]) {
-    assert.deepEqual(decide("faithsouls.com", path), {
-      action: "redirect",
-      location: `${APP}${path}`,
+test("www serves marketing at clean root URLs for signed-out visitors", () => {
+  assert.deepEqual(decide("www.faithsouls.com", "/"), { action: "rewrite", pathname: "/marketing" });
+  for (const path of ["/features", "/pricing", "/about", "/contact", "/faq"]) {
+    assert.deepEqual(decide("www.faithsouls.com", path), {
+      action: "rewrite",
+      pathname: `/marketing${path}`,
     });
+  }
+  assert.deepEqual(decide("www.faithsouls.com", "/pricing/"), {
+    action: "rewrite",
+    pathname: "/marketing/pricing",
+  });
+});
+
+test("www keeps sign-in, sign-up, dashboard, and APIs on the same host", () => {
+  for (const path of [
+    "/signin",
+    "/signup",
+    "/onboarding",
+    "/dashboard",
+    "/dashboard/billing",
+    "/auth/continue",
+    "/sso-callback",
+    "/forgot-password",
+    "/api/webhooks/razorpay",
+    "/trpc/example",
+    "/c/grace",
+  ]) {
+    assert.deepEqual(decide("www.faithsouls.com", path, "?tab=plans"), { action: "none" }, path);
   }
 });
 
-test("apex never exposes the internal /marketing prefix", () => {
-  assert.deepEqual(decide("faithsouls.com", "/marketing/pricing", "?a=1"), {
+test("www never exposes the internal /marketing prefix", () => {
+  assert.deepEqual(decide("www.faithsouls.com", "/marketing/pricing", "?a=1"), {
     action: "redirect",
     location: "/pricing?a=1",
   });
-  assert.deepEqual(decide("faithsouls.com", "/marketing"), { action: "redirect", location: "/" });
+  assert.deepEqual(decide("www.faithsouls.com", "/marketing"), { action: "redirect", location: "/" });
 });
 
-test("www redirects to the apex, preserving path and query, but never redirects APIs", () => {
-  assert.deepEqual(decide("www.faithsouls.com", "/pricing", "?ref=x"), {
+test("retired app host redirects pages to www and leaves APIs in place", () => {
+  assert.deepEqual(decide("app.faithsouls.com", "/signin", "?callbackUrl=/dashboard"), {
     action: "redirect",
-    location: "https://faithsouls.com/pricing?ref=x",
+    location: "https://www.faithsouls.com/signin?callbackUrl=/dashboard",
   });
-  assert.deepEqual(decide("www.faithsouls.com", "/"), {
+  assert.deepEqual(decide("app.faithsouls.com", "/dashboard/billing", "?tab=plans"), {
     action: "redirect",
-    location: "https://faithsouls.com/",
+    location: "https://www.faithsouls.com/dashboard/billing?tab=plans",
   });
-  assert.deepEqual(decide("www.faithsouls.com", "/api/webhooks/razorpay"), { action: "none" });
-});
-
-test("app host keeps existing behaviour and sends internal marketing paths to the apex", () => {
-  for (const path of ["/", "/pricing", "/about", "/signin", "/dashboard", "/c/grace"]) {
-    assert.deepEqual(decide("app.faithsouls.com", path), { action: "none" }, path);
+  assert.deepEqual(decide("app.faithsouls.com", "/sso-callback", "?code=abc"), {
+    action: "redirect",
+    location: "https://www.faithsouls.com/sso-callback?code=abc",
+  });
+  for (const path of ["/", "/pricing", "/signup", "/dashboard", "/c/grace"]) {
+    assert.deepEqual(decide("app.faithsouls.com", path), {
+      action: "redirect",
+      location: `https://www.faithsouls.com${path}`,
+    });
   }
-  assert.deepEqual(decide("app.faithsouls.com", "/marketing/faq"), {
-    action: "redirect",
-    location: "https://faithsouls.com/faq",
-  });
+  assert.deepEqual(decide("app.faithsouls.com", "/api/webhooks/razorpay"), { action: "none" });
+  assert.deepEqual(decide("app.faithsouls.com", "/trpc/example"), { action: "none" });
+  assert.deepEqual(decide("app.faithsouls.com", "/_next/static/chunk.js"), { action: "none" });
+});
+
+test("canonical host redirects do not loop", () => {
+  const apex = decide("faithsouls.com", "/signin");
+  assert.equal(apex.action, "redirect");
+  if (apex.action === "redirect") {
+    assert.equal(apex.location.startsWith("https://www.faithsouls.com/"), true);
+  }
+  assert.deepEqual(decide("www.faithsouls.com", "/signin"), { action: "none" });
+  const retired = decide("app.faithsouls.com", "/dashboard");
+  assert.equal(retired.action, "redirect");
+  if (retired.action === "redirect") {
+    assert.equal(retired.location.startsWith("https://www.faithsouls.com/"), true);
+  }
 });
 
 function decideShared(hostname: string, pathname: string, hasSession: boolean, nodeEnv = "development") {
@@ -121,6 +170,18 @@ test("POST and other mutations on marketing paths are never rewritten", () => {
     );
     assert.deepEqual(
       marketingHostDecision({
+        hostname: "www.faithsouls.com",
+        pathname: "/",
+        search: "",
+        appOrigin: APP,
+        nodeEnv: "production",
+        method,
+      }),
+      { action: "none" },
+      `www ${method} /`
+    );
+    assert.deepEqual(
+      marketingHostDecision({
         hostname: "faithsouls.com",
         pathname: "/",
         search: "",
@@ -149,6 +210,18 @@ test("POST and other mutations on marketing paths are never rewritten", () => {
 test("signed-in visitors on shared hosts keep application pages that share a path", () => {
   for (const path of ["/", "/pricing", "/about", "/contact"]) {
     assert.deepEqual(decideShared("localhost", path, true), { action: "none" }, path);
+    assert.deepEqual(
+      marketingHostDecision({
+        hostname: "www.faithsouls.com",
+        pathname: path,
+        search: "",
+        appOrigin: APP,
+        nodeEnv: "production",
+        hasSession: true,
+      }),
+      { action: "none" },
+      path
+    );
   }
   assert.deepEqual(decideShared("localhost", "/features", true), {
     action: "rewrite",
@@ -170,7 +243,7 @@ test("internal /marketing URLs redirect to clean public URLs on every platform h
   });
   assert.deepEqual(decide("faithconnecthub.com", "/marketing/about"), {
     action: "redirect",
-    location: "https://faithsouls.com/about",
+    location: "https://www.faithsouls.com/about",
   });
 });
 
@@ -200,17 +273,32 @@ test("verified signed-in users on localhost keep application routing", async () 
   }
 });
 
-test("session verification is skipped without a cookie or off shared hosts", async () => {
+test("session verification runs on www and is skipped off shared hosts", async () => {
   let calls = 0;
   const verify = async () => {
     calls += 1;
     return "user_123";
   };
   assert.equal(await resolveSharedHostSession({ hostname: "localhost", hasSessionCookie: false, verify, nodeEnv: "development" }), false);
-  for (const hostname of ["faithsouls.com", "www.faithsouls.com", "app.faithsouls.com", "gracechurch.org"]) {
+  assert.equal(
+    await resolveSharedHostSession({
+      hostname: "www.faithsouls.com",
+      hasSessionCookie: true,
+      verify,
+      nodeEnv: "production",
+    }),
+    true
+  );
+  assert.equal(calls, 1);
+  for (const hostname of ["faithsouls.com", "app.faithsouls.com", "gracechurch.org"]) {
     assert.equal(await resolveSharedHostSession({ hostname, hasSessionCookie: true, verify, nodeEnv: "production" }), false);
   }
-  assert.equal(calls, 0);
+  assert.equal(calls, 1);
+});
+
+test("www is a shared host in every environment", () => {
+  assert.equal(isSharedMarketingHost("www.faithsouls.com", "production"), true);
+  assert.equal(isSharedMarketingHost("www.faithsouls.com", "development"), true);
 });
 
 test("localhost is only a shared host in development", () => {
@@ -227,6 +315,12 @@ test("faithsouls.test acts as the apex only in development", () => {
   assert.equal(isMarketingApexHost("faithsouls.test", "development"), true);
   assert.equal(isMarketingApexHost("faithsouls.test", "production"), false);
   assert.equal(isMarketingApexHost("faithsouls.com:443", "production"), true);
+  assert.deepEqual(decide("faithsouls.test", "/", "", "development"), {
+    action: "rewrite",
+    pathname: "/marketing",
+  });
+  assert.deepEqual(decide("faithsouls.test", "/signin", "", "development"), { action: "none" });
+  assert.deepEqual(decide("faithsouls.test", "/", "", "production"), { action: "none" });
 });
 
 test("internal path detection is prefix-exact", () => {

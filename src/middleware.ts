@@ -27,6 +27,7 @@ import {
   isMarketingApexHost,
   isMarketingWwwHost,
   isSharedMarketingHost,
+  canonicalAppOrigin,
   marketingHostDecision,
   resolveSharedHostSession,
 } from "@/lib/marketing/host-routing";
@@ -155,9 +156,7 @@ function requestHostname(req: NextRequest): string {
 }
 
 function platformOrigin(): string {
-  const app = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (app) return app.replace(/\/$/, "");
-    return "https://app.faithsouls.com";
+  return canonicalAppOrigin();
 }
 
 const DOMAIN_RESOLVE_TIMEOUT_MS = 1500;
