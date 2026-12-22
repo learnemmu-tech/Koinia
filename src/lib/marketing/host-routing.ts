@@ -176,6 +176,8 @@ export function marketingHostDecision(input: {
     return { action: "redirect", location: `${MARKETING_ORIGIN}${pathname}${search}` };
   }
 
+  // Production apex always canonicalizes to www. www itself never redirects
+  // back to the apex or the retired app host, so the two hosts cannot loop.
   if (isMarketingApexHost(host, nodeEnv) && host !== MARKETING_DEV_HOST) {
     if (hasPrefix(pathname, WWW_PASSTHROUGH_PREFIXES)) return { action: "none" };
     if (APEX_PASSTHROUGH_EXACT.has(pathname)) return { action: "none" };

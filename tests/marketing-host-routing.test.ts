@@ -123,6 +123,46 @@ test("retired app host redirects pages to www and leaves APIs in place", () => {
   assert.deepEqual(decide("app.faithsouls.com", "/api/webhooks/razorpay"), { action: "none" });
   assert.deepEqual(decide("app.faithsouls.com", "/trpc/example"), { action: "none" });
   assert.deepEqual(decide("app.faithsouls.com", "/_next/static/chunk.js"), { action: "none" });
+  assert.deepEqual(decide("app.faithsouls.com", "/marketing/faq"), {
+    action: "redirect",
+    location: "https://www.faithsouls.com/marketing/faq",
+  });
+  assert.deepEqual(decide("www.faithsouls.com", "/marketing/faq"), {
+    action: "redirect",
+    location: "/faq",
+  });
+});
+
+test("www never redirects back to the apex or the retired app host", () => {
+  assert.deepEqual(decide("www.faithsouls.com", "/"), { action: "rewrite", pathname: "/marketing" });
+  assert.deepEqual(decide("www.faithsouls.com", "/pricing", "?ref=x"), {
+    action: "rewrite",
+    pathname: "/marketing/pricing",
+  });
+  assert.deepEqual(decide("www.faithsouls.com", "/api/webhooks/razorpay"), { action: "none" });
+  assert.deepEqual(decide("www.faithsouls.com", "/signin"), { action: "none" });
+  for (const path of ["/", "/pricing", "/signin", "/signup", "/dashboard", "/onboarding"]) {
+    const decision = decide("www.faithsouls.com", path, "?ref=x");
+    if (decision.action === "redirect") {
+      assert.equal(decision.location.includes("://faithsouls.com"), false, path);
+      assert.equal(decision.location.includes("app.faithsouls.com"), false, path);
+    }
+  }
+});
+
+test("www never redirects page requests away, even if the configured app origin is apex or empty", () => {
+  for (const appOrigin of ["https://faithsouls.com", "https://www.faithsouls.com/", "https://app.faithsouls.com", ""]) {
+    for (const path of ["/", "/signin", "/dashboard"]) {
+      const decision = marketingHostDecision({
+        hostname: "www.faithsouls.com",
+        pathname: path,
+        search: "",
+        appOrigin,
+        nodeEnv: "production",
+      });
+      assert.notEqual(decision.action, "redirect", `${path} with ${appOrigin}`);
+    }
+  }
 });
 
 test("canonical host redirects do not loop", () => {
