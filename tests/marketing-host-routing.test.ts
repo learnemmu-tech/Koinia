@@ -68,16 +68,34 @@ test("apex never exposes the internal /marketing prefix", () => {
   assert.deepEqual(decide("faithsouls.com", "/marketing"), { action: "redirect", location: "/" });
 });
 
-test("www redirects to the apex, preserving path and query, but never redirects APIs", () => {
+test("www serves the same content as the apex and never redirects to it", () => {
+  assert.deepEqual(decide("www.faithsouls.com", "/"), { action: "rewrite", pathname: "/marketing" });
   assert.deepEqual(decide("www.faithsouls.com", "/pricing", "?ref=x"), {
-    action: "redirect",
-    location: "https://faithsouls.com/pricing?ref=x",
-  });
-  assert.deepEqual(decide("www.faithsouls.com", "/"), {
-    action: "redirect",
-    location: "https://faithsouls.com/",
+    action: "rewrite",
+    pathname: "/marketing/pricing",
   });
   assert.deepEqual(decide("www.faithsouls.com", "/api/webhooks/razorpay"), { action: "none" });
+  assert.deepEqual(decide("www.faithsouls.com", "/signin"), {
+    action: "redirect",
+    location: `${APP}/signin`,
+  });
+});
+
+test("marketing hosts never redirect to themselves when the app shares the domain", () => {
+  for (const appOrigin of ["https://faithsouls.com", "https://www.faithsouls.com/", ""]) {
+    for (const hostname of ["faithsouls.com", "www.faithsouls.com"]) {
+      for (const path of ["/", "/signin", "/dashboard"]) {
+        const decision = marketingHostDecision({
+          hostname,
+          pathname: path,
+          search: "",
+          appOrigin,
+          nodeEnv: "production",
+        });
+        assert.notEqual(decision.action, "redirect", `${hostname}${path} with ${appOrigin}`);
+      }
+    }
+  }
 });
 
 test("app host keeps existing behaviour and sends internal marketing paths to the apex", () => {
