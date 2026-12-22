@@ -15,7 +15,7 @@ export type ReadableLegalDocument = {
   locale: string;
 };
 
-const AUTHORED_ON = "2026-11-22";
+const AUTHORED_ON = "2026-12-22";
 
 export function resolveReadableDocument(
   slug: string,

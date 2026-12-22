@@ -23,7 +23,8 @@ export type LegalDocumentKind =
 export type LegalBlock =
   | { type: "p"; text: string }
   | { type: "list"; items: string[] }
-  | { type: "note"; text: string };
+  | { type: "note"; text: string }
+  | { type: "links"; items: { href: string; label: string }[] };
 
 export type LegalSection = {
   id: string;

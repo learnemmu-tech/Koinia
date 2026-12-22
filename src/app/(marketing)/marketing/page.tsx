@@ -15,49 +15,23 @@ import { MarketingFaq } from "@/components/marketing/marketing-faq";
 import { MarketingSection, SectionHeading } from "@/components/marketing/marketing-section";
 import { JsonLd } from "@/components/seo/json-ld";
 import { MARKETING_FAQ } from "@/config/marketing";
-import { MARKETING_ORIGIN } from "@/lib/marketing/host-routing";
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
-import { buildOrganizationJsonLd } from "@/lib/seo";
-import { PLANS } from "@/lib/subscription/plans";
+import { buildSoftwareApplicationJsonLd } from "@/lib/seo";
 
 const DESCRIPTION =
-  "FaithSouls gives your church a professional website, a home for sermons and worship songs, and simple tools for events, members, and community, all from one dashboard.";
+  "FaithSouls helps churches run a professional website, publish sermons and worship songs, and manage events, members, and giving from one dashboard.";
 
 export const metadata = buildMarketingMetadata({
-  title: "FaithSouls — Church Website, Ministry Content & Community Platform",
+  title: "FaithSouls — Church Management and Digital Ministry Platform",
   description: DESCRIPTION,
   path: "/",
   absoluteTitle: true,
 });
 
-function softwareApplicationJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "FaithSouls",
-    applicationCategory: "BusinessApplication",
-    operatingSystem: "Web",
-    url: MARKETING_ORIGIN,
-    description: DESCRIPTION,
-    offers: [PLANS.starter, PLANS.professional].map((plan) => ({
-      "@type": "Offer",
-      name: `${plan.name} (monthly)`,
-      price: String(plan.monthlyPrice),
-      priceCurrency: "INR",
-    })),
-  };
-}
-
 export default function MarketingHomePage() {
   return (
     <>
-      <JsonLd
-        data={[
-          buildOrganizationJsonLd(),
-          { "@context": "https://schema.org", "@type": "WebSite", name: "FaithSouls", url: MARKETING_ORIGIN },
-          softwareApplicationJsonLd(),
-        ]}
-      />
+      <JsonLd data={buildSoftwareApplicationJsonLd(DESCRIPTION)} />
       <HomeHero />
       <PlatformShowcase />
       <HomeContentBento />

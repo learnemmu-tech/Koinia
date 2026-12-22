@@ -9,7 +9,7 @@ import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 import { buildFaqJsonLd } from "@/lib/seo";
 
 export const metadata = buildMarketingMetadata({
-  title: "Frequently Asked Questions",
+  title: "FaithSouls FAQ for Churches",
   description:
     "Answers about the FaithSouls free trial, church websites, members, events, custom domains, online giving, and pricing.",
   path: "/faq",

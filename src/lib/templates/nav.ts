@@ -62,5 +62,6 @@ export function getFooterNavItems(
     ...getUtilityNavItems(model),
     { href: "/legal/privacy", label: "Privacy" },
     { href: "/legal/terms", label: "Terms" },
+    { href: "/legal", label: "Legal Center" },
   ];
 }

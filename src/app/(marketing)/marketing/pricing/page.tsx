@@ -5,8 +5,8 @@ import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 import { TRIAL_DURATION_DAYS } from "@/lib/subscription/trial";
 
 export const metadata = buildMarketingMetadata({
-  title: "Pricing",
-  description: `Compare FaithSouls plans for your church. Start with a ${TRIAL_DURATION_DAYS}-day free trial, then choose Starter or Pro.`,
+  title: "Church Software Pricing for Starter and Pro",
+  description: `Compare FaithSouls plans for your church. Start with a ${TRIAL_DURATION_DAYS}-day free trial, then choose Starter or Pro. Paid plans can be billed monthly or yearly in Indian Rupees.`,
   path: "/pricing",
 });
 
@@ -17,7 +17,7 @@ export default function MarketingPricingPage() {
         id="pricing-page-title"
         eyebrow="Pricing"
         title="Plans that grow with your church"
-        description={`Start with a ${TRIAL_DURATION_DAYS}-day free trial. No payment details are needed to begin. Paid plans are billed monthly. Prices exclude GST.`}
+        description={`Start with a ${TRIAL_DURATION_DAYS}-day free trial. No payment details are needed to begin. Paid plans can be billed monthly or yearly. Prices exclude GST.`}
       >
         <MarketingPricingCards />
       </PageHero>

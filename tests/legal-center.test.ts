@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH, MEMBER_LEGAL_NAV } from "../src/legal/paths.ts";
+import {
+  LEGAL_DOCUMENT_SLUGS,
+  LEGAL_PRIVACY_PATH,
+  LEGAL_TERMS_PATH,
+  MEMBER_LEGAL_NAV,
+} from "../src/legal/paths.ts";
 import { legalHref, legalReturnLabel, safeLegalReturnTo } from "../src/legal/return-to.ts";
 import {
   acceptanceIdempotencyKey,
@@ -12,6 +17,21 @@ import {
   requiresReacceptance,
   selectCurrentPublished,
 } from "../src/legal/publication.ts";
+
+test("every public legal slug has an authored document", () => {
+  const text = [
+    readFileSync("src/legal/content/terms.ts", "utf8"),
+    readFileSync("src/legal/content/privacy.ts", "utf8"),
+    readFileSync("src/legal/content/commerce.ts", "utf8"),
+    readFileSync("src/legal/content/community.ts", "utf8"),
+    readFileSync("src/legal/content/organization.ts", "utf8"),
+    readFileSync("src/legal/content/trust.ts", "utf8"),
+  ].join("\n");
+  for (const slug of LEGAL_DOCUMENT_SLUGS) {
+    assert.ok(text.includes(`slug: "${slug}"`), slug);
+  }
+  assert.equal(text.toLowerCase().includes("lorem ipsum"), false);
+});
 
 test("canonical legal paths are relative and do not include a host", () => {
   assert.equal(LEGAL_TERMS_PATH, "/legal/terms");
@@ -23,12 +43,25 @@ test("authored legal documents are not approved or published", () => {
   const text = [
     readFileSync("src/legal/documents.ts", "utf8"),
     readFileSync("src/legal/documents-more.ts", "utf8"),
+    readFileSync("src/legal/helpers.ts", "utf8"),
+    readFileSync("src/legal/content/terms.ts", "utf8"),
+    readFileSync("src/legal/content/privacy.ts", "utf8"),
+    readFileSync("src/legal/content/commerce.ts", "utf8"),
+    readFileSync("src/legal/content/community.ts", "utf8"),
+    readFileSync("src/legal/content/organization.ts", "utf8"),
+    readFileSync("src/legal/content/trust.ts", "utf8"),
   ].join("\n");
   assert.equal(text.includes("FaithConnectHub"), false);
   assert.equal(text.includes('reviewStatus: "published"'), false);
   assert.equal(text.includes('reviewStatus: "approved"'), false);
   assert.ok(text.includes("pending_legal_review"));
-  assert.ok((text.match(/slug: "/g) ?? []).length >= 12);
+  assert.equal(text.includes("UNVERIFIED"), false);
+  assert.equal(text.includes("[UNVERIFIED"), false);
+  assert.equal(text.includes("lorem ipsum"), false);
+  assert.equal(text.includes("not approved and is not in effect"), false);
+  assert.ok(text.includes('slug: "terms"'));
+  assert.ok(text.includes('slug: "acceptable-use"'));
+  assert.ok(text.includes('slug: "copyright"'));
 });
 
 test("only a published status is public", () => {
@@ -99,10 +132,15 @@ test("public legal pages render each document instead of a shared pending notice
   const page = readFileSync("src/app/legal/[slug]/page.tsx", "utf8");
   assert.equal(page.includes("not shown as"), false);
   assert.equal(page.includes("resolveReadableDocument"), true);
-  const terms = readFileSync("src/legal/documents.ts", "utf8");
-  const more = readFileSync("src/legal/documents-more.ts", "utf8");
+  assert.equal(page.includes('publication === "published"'), true);
+  assert.equal(page.includes("index: false"), true);
+  const sitemap = readFileSync("src/app/sitemap.ts", "utf8");
+  assert.equal(sitemap.includes('reviewStatus === "published"'), true);
+  const terms = readFileSync("src/legal/content/terms.ts", "utf8");
+  const privacy = readFileSync("src/legal/content/privacy.ts", "utf8");
+  const more = readFileSync("src/legal/content/commerce.ts", "utf8");
   assert.ok(terms.includes('slug: "terms"'));
-  assert.ok(terms.includes('slug: "privacy"'));
+  assert.ok(privacy.includes('slug: "privacy"'));
   assert.ok(more.includes('slug: "donations"'));
   assert.ok(more.includes('slug: "subscriptions"'));
 });

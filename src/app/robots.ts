@@ -3,10 +3,12 @@ import { headers } from "next/headers";
 
 import {
   MARKETING_ORIGIN,
+  RETIRED_APP_HOST,
   isMarketingApexHost,
   isMarketingWwwHost,
+  isSharedMarketingHost,
 } from "@/lib/marketing/host-routing";
-import { absoluteUrl } from "@/lib/utils";
+import { canonicalPublicOrigin } from "@/lib/seo";
 
 const APP_DISALLOW = [
   "/admin",
@@ -27,17 +29,40 @@ const APP_DISALLOW = [
   "/api/",
 ];
 
+function requestHostname(host: string): string {
+  return host.trim().toLowerCase().replace(/:\d+$/, "");
+}
+
+/** Platform marketing/app hosts, including the retired app subdomain. */
+function isPlatformSeoHost(host: string): boolean {
+  const hostname = requestHostname(host);
+  return (
+    isMarketingApexHost(host) ||
+    isMarketingWwwHost(host) ||
+    isSharedMarketingHost(host) ||
+    hostname === RETIRED_APP_HOST
+  );
+}
+
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const host = (await headers()).get("host") ?? "";
-  if (isMarketingApexHost(host)) {
+  // Apex redirects to www. Its robots policy must match the canonical host
+  // so private routes are not advertised as crawlable on faithsouls.com.
+  if (isPlatformSeoHost(host)) {
     return {
-      rules: [{ userAgent: "*", allow: "/", disallow: ["/api/"] }],
+      rules: [
+        {
+          userAgent: "*",
+          allow: "/",
+          disallow: APP_DISALLOW,
+        },
+      ],
       sitemap: `${MARKETING_ORIGIN}/sitemap.xml`,
-      host: MARKETING_ORIGIN,
+      host: "www.faithsouls.com",
     };
   }
 
-  const canonical = isMarketingWwwHost(host);
+  // Church custom domains keep their own host. Never emit the retired app subdomain.
   return {
     rules: [
       {
@@ -46,7 +71,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         disallow: APP_DISALLOW,
       },
     ],
-    sitemap: canonical ? `${MARKETING_ORIGIN}/sitemap.xml` : absoluteUrl("/sitemap.xml"),
-    host: canonical ? MARKETING_ORIGIN : absoluteUrl("/"),
+    sitemap: `${canonicalPublicOrigin()}/sitemap.xml`,
+    host: requestHostname(host) || canonicalPublicOrigin(),
   };
 }

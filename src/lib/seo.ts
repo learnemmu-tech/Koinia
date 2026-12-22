@@ -1,8 +1,49 @@
 import type { Metadata } from "next";
 
+import { MARKETING_SOCIAL_LINKS } from "@/config/marketing";
 import { siteConfig } from "@/config/site";
 import { MARKETING_ORIGIN } from "@/lib/marketing/host-routing";
+import { PLANS, getActivePlanAmount } from "@/lib/subscription/plans";
 import { absoluteUrl } from "@/lib/utils";
+
+const RETIRED_APP_HOST = "app.faithsouls.com";
+
+function originHostname(origin: string): string | null {
+  try {
+    return new URL(origin).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Canonical origin for public FaithSouls SEO output.
+ * Production always uses https://www.faithsouls.com so preview hosts and the
+ * retired app subdomain never appear in canonicals, Open Graph, or JSON-LD.
+ */
+export function canonicalPublicOrigin(): string {
+  const vercelEnv = process.env.VERCEL_ENV ?? process.env.NEXT_PUBLIC_VERCEL_ENV;
+  if (vercelEnv === "production" || process.env.NODE_ENV === "production") {
+    return MARKETING_ORIGIN;
+  }
+
+  const fallback = absoluteUrl("").replace(/\/$/, "") || siteConfig.url.replace(/\/$/, "");
+  const hostname = originHostname(fallback);
+  if (!hostname || hostname === RETIRED_APP_HOST || hostname === "faithsouls.com") {
+    return MARKETING_ORIGIN;
+  }
+  return fallback;
+}
+
+export function canonicalPublicUrl(path: string): string {
+  const origin = canonicalPublicOrigin();
+  if (!path || path === "/") return origin;
+  return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+function configuredSocialProfiles(): string[] {
+  return Object.values(MARKETING_SOCIAL_LINKS).filter((url) => url.trim().length > 0);
+}
 
 /** Default platform keywords for Christian worship & ministry SEO. */
 export const SEO_KEYWORDS = [
@@ -48,8 +89,8 @@ export function buildOgImageUrl(options: {
     options.image ?
       options.image.startsWith("http") ?
         options.image
-      : absoluteUrl(options.image)
-    : absoluteUrl(siteConfig.image);
+      : canonicalPublicUrl(options.image)
+    : "";
 
   const params = new URLSearchParams({
     title: options.title,
@@ -60,26 +101,25 @@ export function buildOgImageUrl(options: {
   return `/api/og?${params.toString()}`;
 }
 
-function resolveImageUrl(image?: string): string {
-  if (!image) return absoluteUrl(siteConfig.image);
-  return image.startsWith("http") ? image : absoluteUrl(image);
+function resolveImageUrl(image?: string): string | undefined {
+  if (!image) return undefined;
+  return image.startsWith("http") ? image : canonicalPublicUrl(image);
 }
 
 export function buildPageMetadata(options: PageMetadataOptions): Metadata {
-  const canonicalUrl = absoluteUrl(options.path);
+  const canonicalUrl = canonicalPublicUrl(options.path);
   const keywords = options.keywords ?? [...SEO_KEYWORDS];
 
   const hasCustomImage = Boolean(options.image);
   const imageUrl =
-    hasCustomImage && !options.useDynamicOg ?
-      resolveImageUrl(options.image)
-    : absoluteUrl(
-        buildOgImageUrl({
-          title: options.title,
-          description: options.description,
-          image: options.image,
-        })
-      );
+    (hasCustomImage && !options.useDynamicOg ? resolveImageUrl(options.image) : undefined) ??
+    canonicalPublicUrl(
+      buildOgImageUrl({
+        title: options.title,
+        description: options.description,
+        image: options.image,
+      })
+    );
 
   return {
     title: options.title,
@@ -117,12 +157,22 @@ export function buildPageMetadata(options: PageMetadataOptions): Metadata {
 }
 
 export function buildNoIndexMetadata(title: string, description?: string): Metadata {
-  return buildPageMetadata({
+  const resolvedDescription = description ?? `${title} — ${siteConfig.name}`;
+  // Do not canonicalize private pages to the public homepage. `null` clears the
+  // root layout canonical, which points at https://www.faithsouls.com.
+  return {
     title,
-    description: description ?? `${title} — ${siteConfig.name}`,
-    path: "/",
-    noIndex: true,
-  });
+    description: resolvedDescription,
+    alternates: {
+      canonical: null,
+    },
+    robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
+    openGraph: {
+      title,
+      description: resolvedDescription,
+      siteName: siteConfig.name,
+    },
+  };
 }
 
 // ─── JSON-LD builders ───────────────────────────────────────────────────────
@@ -133,15 +183,15 @@ export type BreadcrumbItem = {
 };
 
 export function buildOrganizationJsonLd() {
+  const sameAs = configuredSocialProfiles();
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: siteConfig.name,
     url: MARKETING_ORIGIN,
-    logo: absoluteUrl(siteConfig.image),
     description: siteConfig.description,
     email: siteConfig.author.email,
-    sameAs: [siteConfig.author.url].filter(Boolean),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
   };
 }
 
@@ -162,24 +212,40 @@ export function buildWebSiteJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: siteConfig.name,
-    url: siteConfig.url,
+    url: MARKETING_ORIGIN,
     description: siteConfig.description,
     publisher: {
       "@type": "Organization",
       name: siteConfig.name,
-      logo: {
-        "@type": "ImageObject",
-        url: absoluteUrl(siteConfig.image),
-      },
+      url: MARKETING_ORIGIN,
     },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${absoluteUrl("/search")}?q={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
+  };
+}
+
+export function buildSoftwareApplicationJsonLd(description: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "FaithSouls",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    url: MARKETING_ORIGIN,
+    description,
+    offers: [PLANS.starter, PLANS.professional].flatMap((plan) =>
+      (["monthly", "yearly"] as const).flatMap((interval) => {
+        const price = getActivePlanAmount(plan, interval);
+        if (price == null) return [];
+        return [
+          {
+            "@type": "Offer",
+            name: `${plan.name} (${interval})`,
+            price: String(price),
+            priceCurrency: "INR",
+            url: `${MARKETING_ORIGIN}/pricing`,
+          },
+        ];
+      })
+    ),
   };
 }
 
@@ -191,7 +257,7 @@ export function buildBreadcrumbJsonLd(items: BreadcrumbItem[]) {
       "@type": "ListItem",
       position: index + 1,
       name: item.name,
-      item: absoluteUrl(item.path),
+      item: canonicalPublicUrl(item.path),
     })),
   };
 }
@@ -210,8 +276,8 @@ export function buildArticleJsonLd(options: {
     "@type": "Article",
     headline: options.title,
     description: options.description,
-    url: absoluteUrl(options.path),
-    image: options.image ? resolveImageUrl(options.image) : absoluteUrl(siteConfig.image),
+    url: canonicalPublicUrl(options.path),
+    image: resolveImageUrl(options.image),
     author: {
       "@type": "Person",
       name: options.author ?? siteConfig.name,
@@ -219,14 +285,11 @@ export function buildArticleJsonLd(options: {
     publisher: {
       "@type": "Organization",
       name: siteConfig.name,
-      logo: {
-        "@type": "ImageObject",
-        url: absoluteUrl(siteConfig.image),
-      },
+      url: MARKETING_ORIGIN,
     },
     datePublished: options.datePublished,
     dateModified: options.dateModified ?? options.datePublished,
-    mainEntityOfPage: absoluteUrl(options.path),
+    mainEntityOfPage: canonicalPublicUrl(options.path),
   };
 }
 
@@ -244,10 +307,10 @@ export function buildEventJsonLd(options: {
     "@type": "Event",
     name: options.title,
     description: options.description,
-    url: absoluteUrl(options.path),
+    url: canonicalPublicUrl(options.path),
     startDate: options.startDate,
     endDate: options.endDate,
-    image: options.image ? resolveImageUrl(options.image) : absoluteUrl(siteConfig.image),
+    image: resolveImageUrl(options.image),
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
     location: {
@@ -257,7 +320,7 @@ export function buildEventJsonLd(options: {
     organizer: {
       "@type": "Organization",
       name: siteConfig.name,
-      url: siteConfig.url,
+      url: MARKETING_ORIGIN,
     },
   };
 }
@@ -274,11 +337,11 @@ export function buildMusicRecordingJsonLd(options: {
     "@type": "MusicRecording",
     name: options.title,
     description: options.description,
-    url: absoluteUrl(options.path),
-    image: options.image ? resolveImageUrl(options.image) : absoluteUrl(siteConfig.image),
+    url: canonicalPublicUrl(options.path),
+    image: resolveImageUrl(options.image),
     byArtist: {
       "@type": "MusicGroup",
-      name: options.artist ?? siteConfig.ministry.author,
+      name: options.artist?.trim() || siteConfig.name,
     },
     inLanguage: ["en", "te"],
   };
@@ -288,15 +351,12 @@ export function buildMusicRecordingJsonLd(options: {
 export const SEO_CHURCH_SCOPE = "";
 
 export const STATIC_SITEMAP_PATHS = [
-  { path: "/", priority: 1, changeFrequency: "daily" as const },
   { path: "/songs", priority: 0.9, changeFrequency: "daily" as const },
   { path: "/sermons", priority: 0.9, changeFrequency: "daily" as const },
   { path: "/articles", priority: 0.9, changeFrequency: "daily" as const },
   { path: "/books", priority: 0.8, changeFrequency: "daily" as const },
+  { path: "/videos", priority: 0.7, changeFrequency: "weekly" as const },
   { path: "/prayer-requests", priority: 0.8, changeFrequency: "daily" as const },
   { path: "/events", priority: 0.8, changeFrequency: "daily" as const },
   { path: "/donations", priority: 0.7, changeFrequency: "weekly" as const },
-  { path: "/about", priority: 0.6, changeFrequency: "monthly" as const },
-  { path: "/privacy", priority: 0.3, changeFrequency: "yearly" as const },
-  { path: "/terms", priority: 0.3, changeFrequency: "yearly" as const },
 ];

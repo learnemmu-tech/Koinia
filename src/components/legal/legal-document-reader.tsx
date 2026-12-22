@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ChevronDown, Search } from "lucide-react";
 
+import { LEGAL_CENTER_PATH } from "@/legal/paths";
 import { legalHref, safeLegalReturnTo } from "@/legal/return-to";
+import { cn } from "@/lib/utils";
 
-import type { LegalSection } from "@/legal/types";
+import type { LegalBlock, LegalSection } from "@/legal/types";
 
 type Props = {
   title: string;
@@ -16,173 +20,265 @@ type Props = {
   authoritativeLanguageNote: string | null;
   sections: LegalSection[];
   related: { href: string; label: string }[];
+  /** Page-specific content shown above the document text, such as a request form. */
+  lead?: React.ReactNode;
 };
+
+const linkClass =
+  "rounded-sm underline decoration-border-strong underline-offset-4 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function formatDate(value: string): string {
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
 
 function sectionText(section: LegalSection): string {
   return section.blocks
-    .map((block) => (block.type === "list" ? block.items.join(" ") : block.text))
+    .map((block) => {
+      if (block.type === "list") return block.items.join(" ");
+      if (block.type === "links") return block.items.map((item) => item.label).join(" ");
+      return block.text;
+    })
     .join(" ");
+}
+
+/** The section currently being read: the last one whose heading passed the header. */
+function useActiveSection(ids: string[]): [string, (id: string) => void] {
+  const [active, setActive] = useState(ids[0] ?? "");
+  const key = ids.join("|");
+
+  useEffect(() => {
+    const list = key ? key.split("|") : [];
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      let current = list[0] ?? "";
+      for (const id of list) {
+        const node = document.getElementById(id);
+        if (node && node.getBoundingClientRect().top <= 160) current = id;
+      }
+      const scroller = document.documentElement;
+      if (window.scrollY > 0 && window.innerHeight + window.scrollY >= scroller.scrollHeight - 4) {
+        const hash = window.location.hash.slice(1);
+        current = list.includes(hash) ? hash : (list[list.length - 1] ?? current);
+      }
+      setActive(current);
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("hashchange", schedule);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("hashchange", schedule);
+    };
+  }, [key]);
+
+  return [active, setActive];
 }
 
 export function LegalDocumentReader(props: Props) {
   const returnTo = safeLegalReturnTo(useSearchParams().get("returnTo"));
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(props.sections[0]?.id ?? "");
-
-  useEffect(() => {
-    const nodes = props.sections
-      .map((section) => document.getElementById(section.id))
-      .filter((node): node is HTMLElement => Boolean(node));
-    if (!nodes.length) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible?.target.id) setActive(visible.target.id);
-      },
-      { rootMargin: "-20% 0px -65% 0px", threshold: [0.1, 0.4] }
-    );
-    nodes.forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
-  }, [props.sections]);
   const normalized = query.trim().toLowerCase();
+
+  // Numbers stay tied to the full document, so search results keep their section numbers.
   const visible = useMemo(
     () =>
-      props.sections.filter((section) => {
-        if (!normalized) return true;
-        return (
-          section.title.toLowerCase().includes(normalized) ||
-          sectionText(section).toLowerCase().includes(normalized)
-        );
-      }),
+      props.sections
+        .map((section, index) => ({ section, number: index + 1 }))
+        .filter(
+          ({ section }) =>
+            !normalized ||
+            section.title.toLowerCase().includes(normalized) ||
+            sectionText(section).toLowerCase().includes(normalized)
+        ),
     [normalized, props.sections]
   );
+  const [active, setActive] = useActiveSection(visible.map(({ section }) => section.id));
+  const contentsRef = useRef<HTMLElement>(null);
+
+  // Long contents lists scroll on their own, so keep the current entry in view.
+  useEffect(() => {
+    const box = contentsRef.current;
+    const link = box?.querySelector<HTMLElement>(".legal-toc-desktop [aria-current]");
+    if (!box || !link) return;
+    const outer = box.getBoundingClientRect();
+    const inner = link.getBoundingClientRect();
+    if (inner.top < outer.top) box.scrollTop -= outer.top - inner.top;
+    else if (inner.bottom > outer.bottom) box.scrollTop += inner.bottom - outer.bottom;
+  }, [active]);
 
   return (
     <article className="legal-document">
-      <header className="mb-8 max-w-[820px]">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8A5A3B]">FaithSouls</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold tracking-tight">{props.title}</h1>
-        <p className="mt-3 text-lg leading-8 text-[#3E4C59]">{props.summary}</p>
-        <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#5C6B7A]">
-          {props.versionLabel ? (
-            <div>
-              <dt className="inline">Version </dt>
-              <dd className="inline text-[#1C2B3A]">{props.versionLabel}</dd>
+      <header className="border-b border-border pb-8">
+        <nav aria-label="Breadcrumb" className="legal-breadcrumb">
+          <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+            <li>
+              <Link href="/" className="rounded-sm hover:text-foreground">
+                Home
+              </Link>
+            </li>
+            <li aria-hidden>/</li>
+            <li>
+              <Link href={legalHref(LEGAL_CENTER_PATH, returnTo)} className="rounded-sm hover:text-foreground">
+                Legal Center
+              </Link>
+            </li>
+            <li aria-hidden>/</li>
+            <li aria-current="page" className="text-foreground">
+              {props.title}
+            </li>
+          </ol>
+        </nav>
+        <p className="mt-8 text-xs font-semibold uppercase tracking-[0.2em] text-primary">FaithSouls Legal</p>
+        <h1 className="mt-3 font-heading text-3xl font-semibold tracking-tight sm:text-[2.5rem] sm:leading-[1.15]">
+          {props.title}
+        </h1>
+        <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
+          {props.summary}
+        </p>
+        <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-muted-foreground">
+          {props.updatedOn ? (
+            <div className="flex gap-1.5">
+              <dt>Last updated</dt>
+              <dd className="text-foreground">{formatDate(props.updatedOn)}</dd>
             </div>
           ) : null}
           {props.effectiveOn ? (
-            <div>
-              <dt className="inline">Effective </dt>
-              <dd className="inline">{props.effectiveOn}</dd>
+            <div className="flex gap-1.5">
+              <dt>Effective</dt>
+              <dd className="text-foreground">{formatDate(props.effectiveOn)}</dd>
             </div>
           ) : null}
-          {props.updatedOn ? (
-            <div>
-              <dt className="inline">Updated </dt>
-              <dd className="inline">{props.updatedOn}</dd>
+          {props.versionLabel ? (
+            <div className="flex gap-1.5">
+              <dt>Version</dt>
+              <dd className="break-all">{props.versionLabel}</dd>
             </div>
           ) : null}
         </dl>
         {props.authoritativeLanguageNote ? (
-          <p className="mt-4 border border-[#E2D9CC] bg-white px-3 py-2 text-sm leading-6" role="note">
+          <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground" role="note">
             {props.authoritativeLanguageNote}
           </p>
         ) : null}
       </header>
 
-      <div className="legal-workspace grid items-start gap-10 lg:grid-cols-[220px_minmax(0,820px)]">
-        <aside className="legal-toc lg:sticky lg:top-6">
-          <details className="rounded-md border border-[#E2D9CC] bg-white lg:hidden" open>
-            <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Contents</summary>
-            <Toc sections={visible} active={active} />
-          </details>
-          <div className="hidden lg:block">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#5C6B7A]">
-              Contents
-            </p>
-            <Toc sections={visible} active={active} />
-          </div>
-        </aside>
-
-        <div>
-          <label className="mb-6 block text-sm">
-            <span className="mb-1 block text-[#5C6B7A]">Search this document</span>
+      <div className="legal-workspace grid items-start gap-8 pt-8 lg:grid-cols-[15rem_minmax(0,44rem)] lg:gap-16 lg:pt-10">
+        <aside ref={contentsRef} className="legal-toc min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100svh-7rem)] lg:overflow-y-auto">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
             <input
+              type="search"
+              aria-label="Search this document"
+              placeholder="Search this document"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              className="w-full rounded-md border border-[#E2D9CC] bg-white px-3 py-2"
-              type="search"
+              className="h-10 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
-          </label>
-          {visible.length === 0 ? (
-            <p className="text-sm">No sections match that search.</p>
+          </div>
+          <p className="sr-only" role="status">
+            {normalized ? `${visible.length} matching sections` : ""}
+          </p>
+          {visible.length > 0 ? (
+            <>
+              <details className="group mt-3 rounded-lg border border-border bg-card lg:hidden">
+                <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  On this page
+                  <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <div className="border-t border-border p-2">
+                  <Toc items={visible} active={active} onSelect={setActive} />
+                </div>
+              </details>
+              <div className="legal-toc-desktop mt-6 hidden lg:block">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  On this page
+                </p>
+                <Toc items={visible} active={active} onSelect={setActive} />
+              </div>
+            </>
           ) : null}
-          <div className="space-y-8">
-            {visible.map((section, index) => (
+        </aside>
+
+        <div className="min-w-0">
+          {props.lead}
+          {visible.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No sections match that search.</p>
+          ) : null}
+          <div className="divide-y divide-border">
+            {visible.map(({ section, number }) => (
               <section
                 key={section.id}
                 id={section.id}
-                className="scroll-mt-24"
-                onFocus={() => setActive(section.id)}
+                aria-labelledby={`${section.id}-heading`}
+                className="scroll-mt-28 py-8 first:pt-0 md:scroll-mt-24"
               >
-                <div className="mb-2 flex items-baseline justify-between gap-3">
-                  <h2 className="font-heading text-xl font-semibold">
-                    <span className="mr-2 text-[#8A5A3B]">{index + 1}.</span>
-                    {section.title}
-                  </h2>
-                  <button
-                    type="button"
-                    className="text-xs text-[#5C6B7A] underline"
-                    onClick={() => {
-                      const url = `${window.location.pathname}#${section.id}`;
-                      void navigator.clipboard?.writeText(window.location.origin + url);
-                      history.replaceState(null, "", `#${section.id}`);
-                      setActive(section.id);
-                    }}
-                  >
-                    Copy link
-                  </button>
-                </div>
-                <div className="space-y-3 text-[1.02rem] leading-7 text-[#243140]">
-                  {section.blocks.map((block, blockIndex) =>
-                    block.type === "list" ? (
-                      <ul key={blockIndex} className="list-disc space-y-1 pl-5">
-                        {block.items.map((item) => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p key={blockIndex}>{block.text}</p>
-                    )
-                  )}
+                <h2
+                  id={`${section.id}-heading`}
+                  className="flex gap-3 font-heading text-xl font-semibold tracking-tight"
+                >
+                  <span className="min-w-6 text-primary">{number}.</span>
+                  <span>{section.title}</span>
+                </h2>
+                <div className="mt-4 space-y-4 break-words text-base leading-[1.75] text-foreground/85">
+                  {section.blocks.map((block, blockIndex) => (
+                    <Block key={blockIndex} block={block} returnTo={returnTo} />
+                  ))}
                 </div>
               </section>
             ))}
           </div>
-          <aside className="mt-10 border-t border-[#E2D9CC] pt-6">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#5C6B7A]">
-              Related documents
-            </h2>
-            <ul className="mt-3 space-y-2 text-sm">
-              {props.related.map((item) => (
-                <li key={item.href}>
-                  <a className="underline" href={legalHref(item.href, returnTo)}>
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <a href="#top" className="mt-4 inline-block text-sm underline">
-              Back to top
-            </a>
-          </aside>
+
+          <div className="legal-after mt-4 border-t border-border pt-8">
+            {props.related.length > 0 ? (
+              <div className="mb-8">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  Related policy
+                </p>
+                <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">
+                  {props.related.map((item) => (
+                    <li key={item.href}>
+                      <Link className={linkClass} href={legalHref(item.href, returnTo)}>
+                        {item.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-4 text-sm">
+              <Link
+                href={legalHref(LEGAL_CENTER_PATH, returnTo)}
+                className="inline-flex items-center gap-1.5 rounded-sm font-medium underline-offset-4 hover:underline"
+              >
+                <ArrowLeft className="size-4" aria-hidden />
+                Back to Legal Center
+              </Link>
+              <a href="#top" className="rounded-sm text-muted-foreground underline-offset-4 hover:underline">
+                Back to top
+              </a>
+            </div>
+          </div>
         </div>
       </div>
       <style>{`
         @media print {
-          .legal-center header, .legal-center footer, .legal-toc, .legal-workspace label, button { display: none !important; }
+          .legal-center header:not(.legal-document > header), .legal-center footer, .legal-toc,
+          .legal-breadcrumb, .legal-back, .legal-after, [data-print-hidden] { display: none !important; }
           .legal-center { background: white !important; }
           .legal-workspace { display: block !important; }
         }
@@ -191,25 +287,80 @@ export function LegalDocumentReader(props: Props) {
   );
 }
 
-function Toc({ sections, active }: { sections: LegalSection[]; active: string }) {
-  return (
-    <nav aria-label="Document sections">
-      <ol className="space-y-1 text-sm">
-        {sections.map((section, index) => (
-          <li key={section.id}>
+function Block({ block, returnTo }: { block: LegalBlock; returnTo: string | null }) {
+  if (block.type === "list") {
+    return (
+      <ul className="list-disc space-y-2 pl-5 marker:text-primary">
+        {block.items.map((item) => (
+          <li key={item} className="pl-1">
+            {item}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (block.type === "note") {
+    return (
+      <p className="rounded-r-lg border-l-2 border-primary bg-card px-4 py-3 text-sm leading-6" role="note">
+        {block.text}
+      </p>
+    );
+  }
+  if (block.type === "links") {
+    return (
+      <ul className="space-y-1.5 text-[15px]">
+        {block.items.map((item) => (
+          <li key={item.href}>
             <a
-              href={`#${section.id}`}
-              aria-current={active === section.id ? "location" : undefined}
-              className={
-                active === section.id
-                  ? "block rounded-sm bg-[#F6F1E7] px-2 py-1 font-medium"
-                  : "block rounded-sm px-2 py-1 text-[#3E4C59] hover:bg-[#F6F1E7]"
-              }
+              className={linkClass}
+              href={item.href.startsWith("/legal") ? legalHref(item.href, returnTo) : item.href}
             >
-              {index + 1}. {section.title}
+              {item.label}
             </a>
           </li>
         ))}
+      </ul>
+    );
+  }
+  return <p>{block.text}</p>;
+}
+
+function Toc({
+  items,
+  active,
+  onSelect,
+}: {
+  items: { section: LegalSection; number: number }[];
+  active: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <nav aria-label="Document sections">
+      <ol className="text-[13px] leading-5">
+        {items.map(({ section, number }) => {
+          const current = active === section.id;
+          return (
+            <li key={section.id}>
+              <a
+                href={`#${section.id}`}
+                aria-current={current ? "location" : undefined}
+                onClick={(event) => {
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                  onSelect(section.id);
+                }}
+                className={cn(
+                  "flex gap-2 border-l-2 py-1.5 pl-3 pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  current
+                    ? "border-primary font-medium text-foreground"
+                    : "border-border text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span className="min-w-5 tabular-nums">{number}.</span>
+                <span>{section.title}</span>
+              </a>
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );

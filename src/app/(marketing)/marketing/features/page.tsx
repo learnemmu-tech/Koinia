@@ -8,9 +8,9 @@ import { MARKETING_SOLUTIONS } from "@/config/marketing";
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 
 export const metadata = buildMarketingMetadata({
-  title: "Features",
+  title: "Church Website, Content, Community, and Giving Features",
   description:
-    "See how FaithSouls connects your church website, ministry content, members, events, giving, and Shepherd AI in one platform.",
+    "Explore FaithSouls features for church websites, sermons and worship songs, members, events, online giving, and Shepherd AI in one workspace.",
   path: "/features",
 });
 

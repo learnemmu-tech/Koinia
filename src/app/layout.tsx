@@ -17,13 +17,13 @@ import { getMessagesForLocale } from "@/i18n/messages";
 import { I18nProvider } from "@/i18n/provider";
 import { POST_AUTH_CONTINUE_HOME, CREATE_WORKSPACE_PATH } from "@/lib/auth/auth-paths";
 import { env } from "@/lib/env";
-import { SEO_KEYWORDS } from "@/lib/seo";
+import { SEO_KEYWORDS, canonicalPublicOrigin } from "@/lib/seo";
 import { readActiveChurchIdFromCookieValue, ACTIVE_CHURCH_COOKIE_NAME } from "@/lib/church-cookies";
 import { resolveActiveChurchId } from "@/lib/church-server";
 import { isMarketingInternalPath } from "@/lib/marketing/host-routing";
 import { logNavStage } from "@/lib/nav-trace";
 import * as fonts from "@/lib/fonts";
-import { absoluteUrl, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Noto_Sans_Telugu } from "next/font/google";
 
 const notoSansTelugu = Noto_Sans_Telugu({
@@ -167,22 +167,22 @@ export const metadata: Metadata = {
   description: siteConfig.description,
   keywords: [...SEO_KEYWORDS],
   alternates: {
-    canonical: siteConfig.url,
+    canonical: canonicalPublicOrigin(),
   },
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: siteConfig.url,
+    url: canonicalPublicOrigin(),
     title: siteConfig.name,
     description: siteConfig.description,
     siteName: siteConfig.name,
-    images: [{ url: absoluteUrl(siteConfig.image), alt: siteConfig.name }],
+    images: [],
   },
   twitter: {
     card: "summary_large_image",
     title: siteConfig.name,
     description: siteConfig.description,
-    images: [absoluteUrl(siteConfig.image)],
+    images: [],
   },
   icons: {
     icon: [
@@ -192,5 +192,5 @@ export const metadata: Metadata = {
     shortcut: siteConfig.icon,
     apple: siteConfig.appleIcon,
   },
-  metadataBase: new URL(absoluteUrl("/")),
+  metadataBase: new URL(canonicalPublicOrigin()),
 };

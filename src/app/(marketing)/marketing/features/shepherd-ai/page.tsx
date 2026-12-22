@@ -6,7 +6,7 @@ import { MarketingSection, SectionHeading } from "@/components/marketing/marketi
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 
 export const metadata = buildMarketingMetadata({
-  title: "Shepherd AI",
+  title: "Shepherd AI for Sermon Preparation and Bible Study",
   description:
     "Shepherd AI helps with sermon preparation, Bible study, faith questions, prayer and ministry guidance, and using FaithSouls. It is an AI assistant, not a pastor.",
   path: "/features/shepherd-ai",

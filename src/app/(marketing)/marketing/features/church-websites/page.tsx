@@ -7,7 +7,7 @@ import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 import { listTemplateManifests } from "@/lib/templates/registry";
 
 export const metadata = buildMarketingMetadata({
-  title: "Church websites",
+  title: "Church Website Builder with Templates and Custom Domains",
   description:
     "Choose Signature, Heritage, or Parish, publish pages from your dashboard, and connect your own domain on the Pro plan.",
   path: "/features/church-websites",

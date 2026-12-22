@@ -6,9 +6,9 @@ import { MarketingSection, ProBadge, SectionHeading } from "@/components/marketi
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 
 export const metadata = buildMarketingMetadata({
-  title: "Events",
+  title: "Church Event Publishing and Registration",
   description:
-    "Publish church events, take registrations on the Pro plan, and invite other FaithSouls churches to your gatherings in FaithSouls.",
+    "Publish church events, take registrations on the Pro plan, and invite other FaithSouls churches to your gatherings.",
   path: "/features/events",
 });
 

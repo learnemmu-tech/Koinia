@@ -6,7 +6,7 @@ import { MarketingSection } from "@/components/marketing/marketing-section";
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 
 export const metadata = buildMarketingMetadata({
-  title: "How it works",
+  title: "How FaithSouls Works for Your Church",
   description:
     "Create your FaithSouls account, set up your church, choose Signature, Heritage or Parish, then publish your website and invite your members.",
   path: "/how-it-works",

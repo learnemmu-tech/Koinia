@@ -54,10 +54,22 @@ export async function GET(request: Request) {
     searchParams.get("description")?.slice(0, 300) ?? siteConfig.description;
 
   const site = new URL(siteConfig.url);
-  const defaultImage = new URL(siteConfig.image, site).toString();
+  const requestedImage = searchParams.get("image")?.trim() ?? "";
   const allowedHosts = [site.hostname];
   const isSquaredImage = searchParams.get("square") === "true";
-  const image = await fetchAllowedImage(defaultImage, allowedHosts);
+  // No approved FaithSouls social image is configured. Do not fall back to the
+  // Shepherd feature icon or to legacy FaithConnect Hub artwork.
+  let image: ArrayBuffer | null = null;
+  if (requestedImage) {
+    try {
+      image = await fetchAllowedImage(
+        requestedImage.startsWith("http") ? requestedImage : new URL(requestedImage, site).toString(),
+        allowedHosts
+      );
+    } catch {
+      image = null;
+    }
+  }
   const font = await fetchFonts();
 
   try {
@@ -113,16 +125,18 @@ export async function GET(request: Request) {
             </div>
           </div>
 
-          <div tw="relative flex h-full w-1/2 overflow-hidden">
-            <img
-              // @ts-expect-error arrayBuffer is not assignable to string
-              src={image}
-              tw={cn(
-                "mx-8 my-auto w-[56rem] max-w-none rounded-2xl border border-zinc-800 shadow-lg shadow-[#e935c277]",
-                isSquaredImage && "w-[32rem]"
-              )}
-            />
-          </div>
+          {image ? (
+            <div tw="relative flex h-full w-1/2 overflow-hidden">
+              <img
+                // @ts-expect-error arrayBuffer is not assignable to string
+                src={image}
+                tw={cn(
+                  "mx-8 my-auto w-[56rem] max-w-none rounded-2xl border border-zinc-800 shadow-lg shadow-[#e935c277]",
+                  isSquaredImage && "w-[32rem]"
+                )}
+              />
+            </div>
+          ) : null}
         </div>
       ),
       {

@@ -80,6 +80,9 @@ export async function ParishFooter({ model }: { model: ChurchWebsiteViewModel })
           ) : null
         )}
         <p>© {new Date().getFullYear()} {model.church.name}</p>
+        <Link href="/legal/privacy">Privacy</Link>
+        <Link href="/legal/terms">Terms</Link>
+        <Link href="/legal">Legal Center</Link>
         <CookieSettingsButton className="underline" />
       </div>
     </footer>

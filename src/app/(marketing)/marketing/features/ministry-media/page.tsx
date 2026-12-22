@@ -6,7 +6,7 @@ import { MarketingSection, SectionHeading } from "@/components/marketing/marketi
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 
 export const metadata = buildMarketingMetadata({
-  title: "Ministry & media",
+  title: "Publish Sermons, Worship Songs, and Ministry Media",
   description:
     "Publish worship songs, sermons, articles, videos and books once from your FaithSouls dashboard and share them with your congregation on your church website.",
   path: "/features/ministry-media",

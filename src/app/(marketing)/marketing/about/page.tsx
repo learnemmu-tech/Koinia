@@ -4,13 +4,13 @@ import Link from "next/link";
 import { FinalCta } from "@/components/marketing/home-sections";
 import { MarketingSection, PageHero, SectionHeading } from "@/components/marketing/marketing-section";
 import { MARKETING_CONTACT_EMAIL } from "@/config/marketing";
-import { REGISTRY } from "@/legal/placeholders";
+import { LEGAL_IDENTITY } from "@/legal/identity";
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 
 export const metadata = buildMarketingMetadata({
-  title: "About",
+  title: "About FaithSouls, a Church Platform for Ministry Teams",
   description:
-    "FaithSouls is a church platform for websites, ministry content, members, and events, operated by Future Block LLP in Hyderabad, India.",
+    "FaithSouls is a church platform for websites, ministry content, members, and events, operated by Future Block LLP.",
   path: "/about",
 });
 
@@ -85,9 +85,8 @@ export default function MarketingAboutPage() {
           <div>
             <dl className="divide-y divide-border">
               {[
-                ["Operated by", `${REGISTRY.tradingName}`],
-                ["LLPIN", REGISTRY.llpin],
-                ["Location", "Hyderabad, Telangana, India"],
+                ["Operated by", LEGAL_IDENTITY.operatorName],
+                ["Product", LEGAL_IDENTITY.productName],
               ].map(([term, value]) => (
                 <div key={term} className="grid gap-1 py-4 sm:grid-cols-[10rem_1fr]">
                   <dt className="font-medium text-foreground">{term}</dt>

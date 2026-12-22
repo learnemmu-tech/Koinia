@@ -2,40 +2,60 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { LegalIndexList } from "@/components/legal/legal-index-list";
-import { LEGAL_DRAFTS } from "@/legal/documents";
-import { CHURCH_ADMIN_LEGAL_NAV, MEMBER_LEGAL_NAV } from "@/legal/paths";
-import { resolveLegalAudience } from "@/lib/legal/audience";
+import { LEGAL_IDENTITY } from "@/legal/identity";
+import { LEGAL_CENTER_GROUPS } from "@/legal/paths";
+import { LEGAL_PRESENTATION } from "@/legal/presentation";
+import { MARKETING_ORIGIN } from "@/lib/marketing/host-routing";
 
 export const metadata: Metadata = {
   title: "Legal Center",
-  description: "FaithSouls Terms of Service, Privacy Policy, and related documents.",
+  description:
+    "FaithSouls Terms of Service, Privacy Policy, billing, donations, security, and related documents.",
+  alternates: { canonical: `${MARKETING_ORIGIN}/legal` },
+  robots: { index: true, follow: true },
 };
 
-export default async function LegalCenterPage() {
-  const audience = await resolveLegalAudience();
-  const slugs = new Set<string>([
-    ...MEMBER_LEGAL_NAV.map((item) => item.slug),
-    ...(audience === "church_admin" ? CHURCH_ADMIN_LEGAL_NAV.map((item) => item.slug) : []),
-  ]);
-  const documents = LEGAL_DRAFTS.filter((draft) => slugs.has(draft.slug));
-
+export default function LegalCenterPage() {
   return (
-    <div className="mx-auto max-w-[760px]">
-      <h1 className="font-heading text-4xl font-semibold tracking-tight">Legal Center</h1>
-      <p className="mt-4 text-lg leading-8 text-[#3E4C59]">
-        These are draft FaithSouls documents for Future Block LLP (FUTURE-BLOCK LLP, LLPIN AAY-6405).
-        They are not approved and are not in effect. Church sites use the same drafts and return you
-        to the page you came from.
-      </p>
-      <Suspense fallback={null}>
-        <LegalIndexList
-          documents={documents.map((draft) => ({
-            slug: draft.slug,
-            title: draft.title,
-            summary: draft.summary,
-          }))}
-        />
-      </Suspense>
-    </div>
+    <>
+      <header className="border-b border-border pb-10 pt-4 sm:pb-14 sm:pt-10">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">FaithSouls Legal</p>
+        <h1 className="mt-4 font-heading text-4xl font-semibold tracking-tight sm:text-6xl">Legal Center</h1>
+        <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
+          Find the agreements, privacy information, and service policies for {LEGAL_IDENTITY.productName},
+          the church platform operated by {LEGAL_IDENTITY.operatorName}.
+        </p>
+        <p className="mt-6 text-sm text-muted-foreground">
+          Last updated {LEGAL_IDENTITY.lastUpdatedDisplay}
+        </p>
+      </header>
+
+      {LEGAL_CENTER_GROUPS.map((group, index) => {
+        const headingId = `legal-category-${index + 1}`;
+        return (
+          <section
+            key={group.title}
+            aria-labelledby={headingId}
+            className="grid gap-5 border-b border-border py-10 last:border-b-0 last:pb-0 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10 lg:py-12"
+          >
+            <div>
+              <h2 id={headingId} className="font-heading text-xl font-semibold tracking-tight">
+                {group.title}
+              </h2>
+              <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{group.description}</p>
+            </div>
+            <Suspense fallback={null}>
+              <LegalIndexList
+                documents={group.slugs.map((slug) => ({
+                  slug,
+                  title: LEGAL_PRESENTATION[slug].title,
+                  summary: LEGAL_PRESENTATION[slug].blurb,
+                }))}
+              />
+            </Suspense>
+          </section>
+        );
+      })}
+    </>
   );
 }

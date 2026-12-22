@@ -21,6 +21,6 @@ export function DeferredWorkspaceAudio({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (!Shell) return children;
+  if (!Shell) return <>{children}</>;
   return <Shell>{children}</Shell>;
 }

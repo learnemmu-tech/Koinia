@@ -8,38 +8,61 @@ export const LEGAL_DOCUMENT_SLUGS = [
   "privacy",
   "cookies",
   "subscriptions",
+  "refunds",
   "donations",
+  "acceptable-use",
+  "community",
+  "copyright",
   "church-agreement",
   "dpa",
   "administrator-responsibilities",
   "subprocessors",
-  "community",
   "children",
   "communications",
   "security",
   "retention",
   "privacy-rights",
   "grievances",
-  "refunds",
 ] as const;
 
 export type LegalDocumentSlug = (typeof LEGAL_DOCUMENT_SLUGS)[number];
 
-/** Shown to visitors and members. Administrative agreements stay off this list. */
+/** Top-level links in the Legal Center header. Everything else is listed on the index. */
 export const MEMBER_LEGAL_NAV = [
-  { slug: "terms", label: "Terms of Service" },
-  { slug: "privacy", label: "Privacy Policy" },
-  { slug: "community", label: "Community Guidelines" },
-  { slug: "cookies", label: "Cookie Policy" },
+  { slug: "terms", label: "Terms" },
+  { slug: "privacy", label: "Privacy" },
+  { slug: "security", label: "Security & Trust" },
 ] as const;
 
-/** Extra agreements for church owners and administrators. Not a new role system. */
-export const CHURCH_ADMIN_LEGAL_NAV = [
-  { slug: "church-agreement", label: "Church Agreement" },
-  { slug: "subscriptions", label: "Subscriptions" },
-  { slug: "refunds", label: "Refunds" },
-  { slug: "dpa", label: "Data Processing" },
-  { slug: "donations", label: "Donations" },
+/** Public legal-center categories. Every slug is reachable without signing in. */
+export const LEGAL_CENTER_GROUPS = [
+  {
+    title: "Platform & Agreements",
+    description: "The terms and rules for using FaithSouls.",
+    slugs: [
+      "terms",
+      "church-agreement",
+      "administrator-responsibilities",
+      "acceptable-use",
+      "community",
+      "copyright",
+    ],
+  },
+  {
+    title: "Privacy & Data Protection",
+    description: "How personal information is handled.",
+    slugs: ["privacy", "cookies", "privacy-rights", "dpa", "children", "retention", "subprocessors"],
+  },
+  {
+    title: "Payments & Donations",
+    description: "Billing, refunds, and giving.",
+    slugs: ["subscriptions", "refunds", "donations"],
+  },
+  {
+    title: "Security & Trust",
+    description: "Safeguards, messaging, and complaints.",
+    slugs: ["security", "communications", "grievances"],
+  },
 ] as const;
 
 export function legalDocumentPath(slug: string): string {

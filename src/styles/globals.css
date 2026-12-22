@@ -203,6 +203,11 @@
     @apply bg-background;
   }
 
+  /* A clipped body becomes its own scroll container, which stops the legal header and contents from sticking. */
+  html:has(.legal-center) body {
+    overflow-x: visible;
+  }
+
   ::selection {
     @apply bg-primary text-background;
   }

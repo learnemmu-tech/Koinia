@@ -7,8 +7,9 @@ import { MARKETING_CONTACT_EMAIL } from "@/config/marketing";
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 
 export const metadata = buildMarketingMetadata({
-  title: "Contact",
-  description: "Questions about FaithSouls for your church? Send us a message or email our team.",
+  title: "Contact the FaithSouls Team",
+  description:
+    "Questions about FaithSouls for your church? Send a message about setup, plans, or getting started, or email the team.",
   path: "/contact",
 });
 

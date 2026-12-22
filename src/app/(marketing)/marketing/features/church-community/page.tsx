@@ -6,9 +6,9 @@ import { MarketingSection, SectionHeading } from "@/components/marketing/marketi
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 
 export const metadata = buildMarketingMetadata({
-  title: "Church community",
+  title: "Church Member Management, Groups, and Prayer",
   description:
-    "Member management, invitations, groups and ministries, moderated prayer requests, and community and group chat for your congregation in FaithSouls.",
+    "Manage members, invitations, groups and ministries, moderated prayer requests, and community chat for your congregation in FaithSouls.",
   path: "/features/church-community",
 });
 

@@ -5,36 +5,41 @@ import { notFound } from "next/navigation";
 import { LegalDocumentReader } from "@/components/legal/legal-document-reader";
 import { PrivacyRequestForm } from "@/components/legal/privacy-request-form";
 import { LOCALE_COOKIE, parseLocale } from "@/i18n/config";
-import { LEGAL_DRAFTS, getLegalDraft } from "@/legal/documents";
-import { CHURCH_ADMIN_LEGAL_NAV, MEMBER_LEGAL_NAV, legalDocumentPath } from "@/legal/paths";
+import { getLegalDraft } from "@/legal/documents";
+import { LEGAL_DOCUMENT_SLUGS, isLegalDocumentSlug, legalDocumentPath } from "@/legal/paths";
+import { LEGAL_PRESENTATION } from "@/legal/presentation";
 import { resolveReadableDocument } from "@/legal/resolve-document";
-import { resolveLegalAudience } from "@/lib/legal/audience";
 import { getPublishedLegalVersion } from "@/lib/legal/repository";
+import { MARKETING_ORIGIN } from "@/lib/marketing/host-routing";
 
 type Props = { params: Promise<{ slug: string }> };
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return LEGAL_DOCUMENT_SLUGS.map((slug) => ({ slug }));
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const published = await getPublishedLegalVersion(slug);
   const document = resolveReadableDocument(slug, published);
-  if (!document) return { title: "Legal" };
+  if (!document || !isLegalDocumentSlug(slug)) return { title: "Legal" };
+  const presentation = LEGAL_PRESENTATION[slug];
   return {
-    title: document.title,
-    description: document.summary,
+    title: presentation.title,
+    description: presentation.summary ?? document.summary,
     robots:
       document.publication === "published"
         ? { index: true, follow: true }
-        : { index: false, follow: false },
-    alternates:
-      document.publication === "published"
-        ? { canonical: legalDocumentPath(slug) }
-        : undefined,
+        : { index: false, follow: true },
+    alternates: { canonical: `${MARKETING_ORIGIN}${legalDocumentPath(slug)}` },
   };
 }
 
 export default async function LegalDocumentPage({ params }: Props) {
   const { slug } = await params;
-  if (!getLegalDraft(slug)) notFound();
+  if (!isLegalDocumentSlug(slug) || !getLegalDraft(slug)) notFound();
   const published = await getPublishedLegalVersion(slug);
   const document = resolveReadableDocument(slug, published);
   if (!document) notFound();
@@ -45,28 +50,28 @@ export default async function LegalDocumentPage({ params }: Props) {
       ? null
       : "The authoritative text of this document is English. A reviewed translation for the selected language is not available.";
 
-  const audience = await resolveLegalAudience();
-  const relatedSlugs = new Set<string>([
-    ...MEMBER_LEGAL_NAV.map((item) => item.slug),
-    ...(audience === "church_admin" ? CHURCH_ADMIN_LEGAL_NAV.map((item) => item.slug) : []),
-  ]);
-  const related = LEGAL_DRAFTS.filter((item) => item.slug !== slug && relatedSlugs.has(item.slug)).map(
-    (item) => ({ href: legalDocumentPath(item.slug), label: item.title })
+  const presentation = LEGAL_PRESENTATION[slug];
+  // Skip anything the document text already links to, so no link appears twice.
+  const linked = new Set(
+    document.sections.flatMap((section) =>
+      section.blocks.flatMap((block) => (block.type === "links" ? block.items.map((item) => item.href) : []))
+    )
   );
+  const related = presentation.related
+    .map((item) => ({ href: legalDocumentPath(item), label: LEGAL_PRESENTATION[item].title }))
+    .filter((item) => !linked.has(item.href));
 
   return (
-    <>
-      <LegalDocumentReader
-        title={document.title}
-        summary={document.summary}
-        versionLabel={document.versionLabel}
-        effectiveOn={document.effectiveOn}
-        updatedOn={document.updatedOn}
-        authoritativeLanguageNote={languageNote}
-        sections={document.sections}
-        related={related}
-      />
-      {slug === "privacy-rights" ? <PrivacyRequestForm /> : null}
-    </>
+    <LegalDocumentReader
+      title={presentation.title}
+      summary={presentation.summary ?? document.summary}
+      versionLabel={document.versionLabel}
+      effectiveOn={document.effectiveOn}
+      updatedOn={document.updatedOn}
+      authoritativeLanguageNote={languageNote}
+      sections={document.sections}
+      related={related}
+      lead={slug === "privacy-rights" ? <PrivacyRequestForm /> : null}
+    />
   );
 }

@@ -166,8 +166,7 @@ export function MarketingPricingCards() {
         ))}
       </div>
       <p className="text-sm text-muted-foreground">
-        Prices are in Indian Rupees (INR), exclusive of applicable GST. Paid checkout is monthly through Razorpay.
-        Annual billing is not available at checkout yet. Yearly amounts are shown for comparison.
+        Prices are in Indian Rupees (INR), exclusive of applicable GST. Paid checkout is monthly or yearly through Razorpay.
       </p>
     </div>
   );

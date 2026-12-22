@@ -1,10 +1,22 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { LegalDocumentReader } from "@/components/legal/legal-document-reader";
 import { getLegalDraft } from "@/legal/documents";
+import { isLegalDocumentSlug, legalDocumentPath } from "@/legal/paths";
 import { getReadableLegalVersion } from "@/lib/legal/repository";
+import { MARKETING_ORIGIN } from "@/lib/marketing/host-routing";
 
 type Props = { params: Promise<{ slug: string; version: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  if (!isLegalDocumentSlug(slug)) return { title: "Legal", robots: { index: false, follow: true } };
+  return {
+    robots: { index: false, follow: true },
+    alternates: { canonical: `${MARKETING_ORIGIN}${legalDocumentPath(slug)}` },
+  };
+}
 
 export default async function HistoricalLegalPage({ params }: Props) {
   const { slug, version } = await params;

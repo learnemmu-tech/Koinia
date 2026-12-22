@@ -3,7 +3,7 @@ import { Facebook, Instagram, Linkedin, Youtube, type LucideIcon } from "lucide-
 
 import { MarketingWordmark } from "@/components/marketing/marketing-wordmark";
 import { MARKETING_SOCIAL_LINKS } from "@/config/marketing";
-import { REGISTRY } from "@/legal/placeholders";
+import { LEGAL_IDENTITY } from "@/legal/identity";
 
 const linkClass =
   "inline-block rounded-sm text-base text-[#705D50] transition-all duration-200 hover:translate-x-0.5 hover:text-[#D85D2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D85D2D]/50";
@@ -23,6 +23,8 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     links: [
       { label: "Features", href: "/features" },
       { label: "How It Works", href: "/how-it-works" },
+      { label: "Pricing", href: "/pricing" },
+      { label: "FAQ", href: "/faq" },
     ],
   },
   {
@@ -45,6 +47,8 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     links: [
       { label: "Terms of Service", href: "/legal/terms", external: true },
       { label: "Privacy Policy", href: "/legal/privacy", external: true },
+      { label: "Cookie Policy", href: "/legal/cookies", external: true },
+      { label: "Security", href: "/legal/security", external: true },
       { label: "Legal Center", href: "/legal", external: true },
     ],
   },
@@ -113,8 +117,8 @@ export function MarketingFooter() {
       <div className="container">
         <div className="border-t border-[#E8D5C4] py-8 text-[0.8rem] leading-relaxed text-[#705D50]">
           <p>
-            © {new Date().getFullYear()} {REGISTRY.tradingName}. FaithSouls is operated by {REGISTRY.tradingName},
-            Hyderabad, India.
+            © {new Date().getFullYear()} {LEGAL_IDENTITY.operatorName}. FaithSouls is operated by{" "}
+            {LEGAL_IDENTITY.operatorName}.
           </p>
         </div>
       </div>

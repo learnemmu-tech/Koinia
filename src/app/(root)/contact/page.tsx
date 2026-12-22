@@ -3,11 +3,13 @@ import { Mail } from "lucide-react";
 import { ContactForm } from "@/components/contact/contact-form";
 import { siteConfig } from "@/config/site";
 import { pageNarrowClass, typePageTitleClass } from "@/lib/responsive-classes";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = buildPageMetadata({
   title: "Contact Us",
   description: `Get in touch with the ${siteConfig.name} team.`,
-};
+  path: "/contact",
+});
 
 export default function ContactPage() {
   return (

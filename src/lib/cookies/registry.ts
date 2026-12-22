@@ -62,7 +62,7 @@ export const COOKIE_INVENTORY: CookieInventoryItem[] = [
   {
     name: "Vercel Analytics",
     provider: "Vercel",
-    purpose: "Product analytics loaded from the root layout. Exact cookie names are chosen by the Vercel script.",
+    purpose: "Product analytics loaded only after analytics consent. Exact cookie names are chosen by the Vercel script.",
     category: "analytics",
     duration: "Set by Vercel",
     consentRequired: true,

@@ -6,7 +6,7 @@ import { MarketingSection, SectionHeading } from "@/components/marketing/marketi
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
 
 export const metadata = buildMarketingMetadata({
-  title: "Online giving",
+  title: "Church Online Giving with UPI and Bank Transfer",
   description:
     "Publish giving campaigns on your church website. Donors pay your church directly by UPI or bank transfer and your team confirms each gift.",
   path: "/features/online-giving",

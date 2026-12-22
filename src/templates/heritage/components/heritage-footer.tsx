@@ -92,6 +92,9 @@ export async function HeritageFooter({ model }: { model: ChurchWebsiteViewModel 
             <Link href="/legal/terms" className="inline-block rounded-sm py-1.5 hover:text-[var(--heritage-primary-foreground)]">
               {t("terms")}
             </Link>
+            <Link href="/legal" className="inline-block rounded-sm py-1.5 hover:text-[var(--heritage-primary-foreground)]">
+              Legal Center
+            </Link>
             <CookieSettingsButton className="inline-block rounded-sm py-1.5 hover:text-[var(--heritage-primary-foreground)]" />
             {isSectionVisible(model.website.visibility, "contact") ? (
               <Link
