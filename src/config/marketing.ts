@@ -8,7 +8,21 @@ export const MARKETING_SIGN_IN_URL = `${MARKETING_APP_ORIGIN}/signin`;
 export const MARKETING_START_TRIAL_URL = `${MARKETING_APP_ORIGIN}${buildCreateWorkspaceAuthHref()}`;
 export const MARKETING_CONTACT_EMAIL = CONTACTS.supportAndGrievance;
 
-const MARKETING_PAGE_PATHS = new Set(["/", "/features", "/pricing", "/about", "/contact", "/faq"]);
+const MARKETING_PAGE_PATHS = new Set([
+  "/",
+  "/features",
+  "/features/ministry-media",
+  "/features/church-community",
+  "/features/events",
+  "/features/online-giving",
+  "/features/shepherd-ai",
+  "/features/church-websites",
+  "/how-it-works",
+  "/pricing",
+  "/about",
+  "/contact",
+  "/faq",
+]);
 
 /**
  * Marketing pages render under a root layout without Clerk or app providers,
@@ -28,22 +42,20 @@ export const MARKETING_NAV: MarketingNavItem[] = [
   {
     label: "Platform",
     children: [
-      { label: "Platform overview", href: "/#platform", description: "Website, content, community, activities, and giving." },
-      { label: "Website templates", href: "/#templates", description: "Signature, Heritage, and Parish." },
-      { label: "How it works", href: "/#how-it-works", description: "From sign-up to a live church website." },
-      { label: "Coming soon", href: "/#coming-soon", description: "What we are building next." },
+      { label: "Platform overview", href: "/features", description: "Website, content, community, activities, and giving." },
+      { label: "How it works", href: "/how-it-works", description: "From sign-up to a live church website." },
     ],
   },
   {
     label: "Features",
     children: [
-      { label: "Church website", href: "/features#website", description: "A public website built from your content." },
-      { label: "Ministry content", href: "/features#content", description: "Songs, sermons, articles, videos, and books." },
-      { label: "Church community", href: "/features#community", description: "Members, groups, prayer, and chat." },
-      { label: "Events", href: "/features#events", description: "Publish events. Registration on Pro." },
-      { label: "Online giving", href: "/features#giving", description: "UPI and bank transfer, direct to your church." },
-      { label: "Custom domains", href: "/features#domains", description: "Your church's own web address, on Pro." },
-      { label: "Shepherd AI", href: "/features#shepherd-ai", description: "An assistant for ministry preparation." },
+      { label: "Church websites", href: "/features/church-websites", description: "Templates, publishing, and custom domains." },
+      { label: "Ministry & media", href: "/features/ministry-media", description: "Songs, sermons, articles, videos, and books." },
+      { label: "Church community", href: "/features/church-community", description: "Members, groups, prayer, and chat." },
+      { label: "Events", href: "/features/events", description: "Publish events. Registration on Pro." },
+      { label: "Online giving", href: "/features/online-giving", description: "UPI and bank transfer, direct to your church." },
+      { label: "Custom domains", href: "/features/church-websites#custom-domains", description: "Your church's own web address, on Pro." },
+      { label: "Shepherd AI", href: "/features/shepherd-ai", description: "An assistant for ministry preparation." },
     ],
   },
   {
@@ -305,25 +317,6 @@ export const MARKETING_FEATURES: MarketingFeature[] = [
   },
 ];
 
-export const COMING_SOON = [
-  {
-    title: "Multi-Church Management",
-    description: "Manage several churches or campuses from one organization.",
-  },
-  {
-    title: "Advanced Analytics",
-    description: "Deeper insight into engagement across your content and community.",
-  },
-  {
-    title: "White-Label",
-    description: "Present the platform entirely under your own church brand.",
-  },
-  {
-    title: "API Access",
-    description: "Connect FaithSouls with other tools your church already uses.",
-  },
-] as const;
-
 export const MARKETING_FAQ = [
   {
     question: "How do I get started with FaithSouls?",
@@ -395,3 +388,15 @@ export const MARKETING_FAQ_GROUPS = [
   { id: "giving", title: "Giving", items: faqAt(8) },
   { id: "plans-billing", title: "Plans and billing", items: faqAt(9, 10, 11) },
 ];
+
+
+/**
+ * FaithSouls' own social profiles. Each is shown in the footer only when its
+ * environment variable is set, so no link is ever invented.
+ */
+export const MARKETING_SOCIAL_LINKS = {
+  instagram: process.env.NEXT_PUBLIC_MARKETING_INSTAGRAM_URL ?? "",
+  facebook: process.env.NEXT_PUBLIC_MARKETING_FACEBOOK_URL ?? "",
+  linkedin: process.env.NEXT_PUBLIC_MARKETING_LINKEDIN_URL ?? "",
+  youtube: process.env.NEXT_PUBLIC_MARKETING_YOUTUBE_URL ?? "",
+} as const;

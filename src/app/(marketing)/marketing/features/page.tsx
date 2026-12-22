@@ -1,246 +1,113 @@
-import Image from "next/image";
-import { Check } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, Check } from "lucide-react";
 
-import { DomainStages, FinalCta, GivingFlow, TemplateArt } from "@/components/marketing/home-sections";
-import { MarketingSection, PageHero, ProBadge } from "@/components/marketing/marketing-section";
-import { MARKETING_FEATURES, MARKETING_SOLUTIONS, type MarketingFeature } from "@/config/marketing";
+import { GhostLink, Photo, PrimaryLink } from "@/components/marketing/feature-kit";
+import { FinalCta } from "@/components/marketing/home-sections";
+import { MarketingSection, SectionHeading } from "@/components/marketing/marketing-section";
+import { MARKETING_SOLUTIONS } from "@/config/marketing";
 import { buildMarketingMetadata } from "@/lib/marketing/metadata";
-import { listTemplateManifests } from "@/lib/templates/registry";
-import { cn } from "@/lib/utils";
 
 export const metadata = buildMarketingMetadata({
   title: "Features",
   description:
-    "Church websites, songs, sermons, articles, videos, members, groups, prayer requests, events, giving, custom domains, and Shepherd AI in FaithSouls.",
+    "See how FaithSouls connects your church website, ministry content, members, events, giving, and Shepherd AI in one platform.",
   path: "/features",
 });
 
-function feature(id: string): MarketingFeature {
-  const found = MARKETING_FEATURES.find((item) => item.id === id);
-  if (!found) throw new Error(`Unknown marketing feature: ${id}`);
-  return found;
-}
-
-function FeatureFacts({ item, dark = false }: { item: MarketingFeature; dark?: boolean }) {
-  const label = cn("text-xs font-semibold uppercase tracking-[0.16em]", dark ? "text-primary-subtle" : "text-primary");
-  const body = dark ? "text-background/75" : "text-muted-foreground";
-  return (
-    <dl className={cn("grid gap-6 border-t pt-8 sm:grid-cols-2", dark ? "border-background/15" : "border-border")}>
-      <div>
-        <dt className={label}>What it does</dt>
-        <dd className={cn("mt-2 leading-relaxed", body)}>{item.description}</dd>
-      </div>
-      <div>
-        <dt className={label}>Who benefits</dt>
-        <dd className={cn("mt-2 leading-relaxed", body)}>{item.audience}</dd>
-      </div>
-      <div>
-        <dt className={label}>How it helps</dt>
-        <dd className={cn("mt-2 leading-relaxed", body)}>{item.outcome}</dd>
-      </div>
-      <div>
-        <dt className={label}>Plan</dt>
-        <dd className={cn("mt-2 leading-relaxed", body)}>{item.note ?? "Available on every plan, within plan limits."}</dd>
-      </div>
-    </dl>
-  );
-}
-
-function FeatureTitle({ item, dark = false }: { item: MarketingFeature; dark?: boolean }) {
-  return (
-    <div className="space-y-4">
-      <p className={cn("flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em]", dark ? "text-primary-subtle" : "text-primary")}>
-        {item.eyebrow}
-        {item.pro ? <ProBadge dark={dark} /> : null}
-      </p>
-      <h2
-        id={`${item.id}-title`}
-        className={cn("text-balance font-heading text-3xl leading-[1.1] tracking-tight sm:text-4xl", dark ? "text-background" : "text-foreground")}
-      >
-        {item.title}
-      </h2>
-    </div>
-  );
-}
-
-function PointList({ points, dark = false }: { points: string[]; dark?: boolean }) {
-  return (
-    <ul className="space-y-3">
-      {points.map((point) => (
-        <li key={point} className={cn("flex gap-3", dark ? "text-background/85" : "text-foreground")}>
-          <Check className={cn("mt-0.5 size-5 shrink-0", dark ? "text-primary-subtle" : "text-success")} aria-hidden="true" />
-          <span>{point}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function PhotoPanel({ src, alt, className }: { src: string; alt: string; className?: string }) {
-  return (
-    <div className={cn("relative min-h-[18rem] overflow-hidden rounded-[10px] bg-muted", className)}>
-      <Image src={src} alt={alt} fill sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" />
-    </div>
-  );
-}
+const AREAS = [
+  {
+    href: "/features/church-websites",
+    name: "Church Websites",
+    line: "The public face of your church, on Signature, Heritage or Parish, with your own domain on Pro.",
+    connects: "Shows everything else you publish.",
+  },
+  {
+    href: "/features/ministry-media",
+    name: "Ministry & Media",
+    line: "Worship songs, sermons, articles, videos and books, published once.",
+    connects: "Fills your website and serves your members.",
+  },
+  {
+    href: "/features/church-community",
+    name: "Church Community",
+    line: "Members, groups, prayer requests and chat.",
+    connects: "Turns website visitors into a congregation.",
+  },
+  {
+    href: "/features/events",
+    name: "Events",
+    line: "Publish gatherings, take registrations on Pro, and invite other churches.",
+    connects: "Reaches your members and your website.",
+  },
+  {
+    href: "/features/online-giving",
+    name: "Online Giving",
+    line: "Campaigns paid by UPI or bank transfer straight to your church.",
+    connects: "Lives on your website, confirmed by your team.",
+  },
+  {
+    href: "/features/shepherd-ai",
+    name: "Shepherd AI",
+    line: "An assistant for sermon prep, Bible study and ministry questions.",
+    connects: "Supports the content you go on to publish.",
+  },
+];
 
 export default function MarketingFeaturesPage() {
-  const templates = listTemplateManifests().filter((template) => template.implemented);
-  const website = feature("website");
-  const content = feature("content");
-  const community = feature("community");
-  const events = feature("events");
-  const giving = feature("giving");
-  const domains = feature("domains");
-  const shepherd = feature("shepherd-ai");
-
   return (
     <>
-      <PageHero
-        id="features-title"
-        eyebrow="Features"
-        title="Everything your church needs online, in one place"
-        description="Everything below is available in FaithSouls today, within the limits of your plan. Pro-only features are marked."
-      >
-        <nav aria-label="Feature categories">
-          <ul className="flex flex-wrap gap-2">
-            {MARKETING_FEATURES.map((item) => (
-              <li key={item.id}>
-                <a
-                  href={`#${item.id}`}
-                  className="inline-flex min-h-touch items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {item.eyebrow}
-                  {item.pro ? <span className="text-xs text-primary">Pro</span> : null}
-                </a>
-              </li>
-            ))}
-            <li>
-              <a
-                href="#solutions"
-                className="inline-flex min-h-touch items-center rounded-full border border-dashed border-border-strong px-4 text-sm font-medium text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Solutions by role
-              </a>
-            </li>
-          </ul>
-        </nav>
-      </PageHero>
-
-      {/* Church website: template previews across the top */}
-      <MarketingSection id={website.id} tone="white" labelledBy={`${website.id}-title`}>
-        <div className="grid gap-10 lg:grid-cols-[1fr_1fr] lg:gap-16">
-          <FeatureTitle item={website} />
-          <PointList points={website.points} />
+      {/* Hero: split typographic with a photo column */}
+      <section aria-labelledby="features-title" className="border-b border-border pb-0 pt-16 sm:pt-24">
+        <div className="container grid items-end gap-12 lg:grid-cols-[1.2fr_0.8fr]">
+          <div className="pb-16">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">The FaithSouls platform</p>
+            <h1 id="features-title" className="mt-4 text-balance font-heading text-5xl leading-[1.02] tracking-tight text-foreground sm:text-6xl lg:text-7xl">
+              One platform for the whole life of your church.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
+              Your website, ministry content, members, events, giving and Shepherd AI share one workspace. What you publish once shows up
+              where your people look for it.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <PrimaryLink>Start free trial</PrimaryLink>
+              <GhostLink href="/how-it-works">How it works</GhostLink>
+            </div>
+          </div>
+          <Photo
+            src="/templates/parish/hero.jpg"
+            alt="A church cross at sunrise"
+            className="hidden h-[26rem] rounded-t-[200px] lg:block"
+            sizes="35vw"
+          />
         </div>
-        <ul className="mt-12 grid gap-5 sm:grid-cols-3">
-          {templates.map((template) => (
-            <li key={template.id}>
-              <TemplateArt id={template.id} name={template.name} />
-              <p className="mt-3 font-heading text-lg text-foreground">{template.name}</p>
-              <p className="text-sm text-muted-foreground">{template.description}</p>
+      </section>
+
+      {/* Index of areas */}
+      <MarketingSection labelledBy="areas-title">
+        <SectionHeading
+          id="areas-title"
+          eyebrow="Explore by area"
+          title="Each part has its own page, and they work together."
+          description="Open an area to see how it works, who uses it, and what each plan includes."
+        />
+        <ul className="mt-14 divide-y divide-border border-y border-border">
+          {AREAS.map((area) => (
+            <li key={area.href}>
+              <Link
+                href={area.href}
+                className="group grid gap-3 py-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid-cols-[1fr_1.2fr_0.9fr_auto] lg:items-center lg:gap-10"
+              >
+                <span className="font-heading text-3xl text-foreground transition-colors group-hover:text-primary sm:text-4xl">{area.name}</span>
+                <span className="leading-relaxed text-muted-foreground">{area.line}</span>
+                <span className="text-sm font-medium text-primary">{area.connects}</span>
+                <ArrowUpRight className="hidden size-6 text-primary transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1 lg:block" aria-hidden="true" />
+              </Link>
             </li>
           ))}
         </ul>
-        <div className="mt-12">
-          <FeatureFacts item={website} />
-        </div>
       </MarketingSection>
 
-      {/* Ministry content: photo left, text right */}
-      <MarketingSection id={content.id} labelledBy={`${content.id}-title`}>
-        <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-          <PhotoPanel src="/templates/heritage/library-fallback.jpg" alt="An open Bible on a wooden desk in a library" />
-          <div className="space-y-8">
-            <FeatureTitle item={content} />
-            <PointList points={content.points} />
-            <FeatureFacts item={content} />
-          </div>
-        </div>
-      </MarketingSection>
-
-      {/* Community: text left, stacked photos right */}
-      <MarketingSection id={community.id} tone="raised" labelledBy={`${community.id}-title`}>
-        <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
-          <div className="space-y-8">
-            <FeatureTitle item={community} />
-            <PointList points={community.points} />
-            <FeatureFacts item={community} />
-          </div>
-          <div className="grid gap-4">
-            <PhotoPanel src="/templates/heritage/community-chat.jpg" alt="Church members talking together over coffee" />
-            <PhotoPanel src="/templates/heritage/community-prayer.jpg" alt="Hands folded in prayer over an open Bible" className="min-h-[12rem]" />
-          </div>
-        </div>
-      </MarketingSection>
-
-      {/* Events: plan comparison panels */}
-      <MarketingSection id={events.id} labelledBy={`${events.id}-title`}>
-        <div className="mx-auto max-w-4xl space-y-10">
-          <FeatureTitle item={events} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-[10px] border border-border bg-card p-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Every plan</p>
-              <h3 className="mt-2 font-heading text-xl text-foreground">Publish events</h3>
-              <p className="mt-2 text-sm text-muted-foreground">Upcoming and past events on your church website, within plan limits.</p>
-            </div>
-            <div className="rounded-[10px] border border-primary/40 bg-primary-subtle p-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Pro plan</p>
-              <h3 className="mt-2 font-heading text-xl text-foreground">Take registrations</h3>
-              <p className="mt-2 text-sm text-foreground/80">Signed-in members register with their email and receive a confirmation.</p>
-            </div>
-          </div>
-          <FeatureFacts item={events} />
-        </div>
-      </MarketingSection>
-
-      {/* Giving: flow diagram */}
-      <MarketingSection id={giving.id} tone="white" labelledBy={`${giving.id}-title`}>
-        <div className="grid gap-10 lg:grid-cols-[1fr_1fr] lg:gap-16">
-          <div className="space-y-8">
-            <FeatureTitle item={giving} />
-            <PointList points={giving.points} />
-          </div>
-          <GivingFlow />
-        </div>
-        <div className="mt-12">
-          <FeatureFacts item={giving} />
-        </div>
-      </MarketingSection>
-
-      {/* Custom domains: connection stages */}
-      <MarketingSection id={domains.id} labelledBy={`${domains.id}-title`}>
-        <div className="space-y-10">
-          <div className="grid gap-10 lg:grid-cols-[1fr_1fr] lg:gap-16">
-            <FeatureTitle item={domains} />
-            <PointList points={domains.points} />
-          </div>
-          <div className="rounded-[10px] border border-border bg-card p-7 sm:p-9">
-            <DomainStages className="lg:grid-cols-5 lg:gap-0" />
-          </div>
-          <FeatureFacts item={domains} />
-        </div>
-      </MarketingSection>
-
-      {/* Shepherd AI: navy */}
-      <MarketingSection id={shepherd.id} tone="navy" labelledBy={`${shepherd.id}-title`}>
-        <div className="grid gap-10 lg:grid-cols-[auto_1fr] lg:gap-16">
-          <Image
-            src="/icons/shepherd-ai-256.webp"
-            alt="Shepherd AI emblem"
-            width={256}
-            height={256}
-            className="size-32 rounded-full sm:size-40"
-          />
-          <div className="space-y-8">
-            <FeatureTitle item={shepherd} dark />
-            <PointList points={shepherd.points} dark />
-            <FeatureFacts item={shepherd} dark />
-          </div>
-        </div>
-      </MarketingSection>
-
-      {/* Solutions by role */}
+      {/* Solutions by role (anchors used by navigation) */}
       <MarketingSection id="solutions" tone="raised" labelledBy="solutions-title">
         <div className="max-w-3xl space-y-4">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Solutions</p>
@@ -260,7 +127,14 @@ export default function MarketingFeaturesPage() {
               <h3 id={`${solution.id}-title`} className="font-heading text-2xl text-foreground">
                 {solution.title}
               </h3>
-              <PointList points={[...solution.points]} />
+              <ul className="space-y-3">
+                {solution.points.map((point) => (
+                  <li key={point} className="flex gap-3 text-foreground">
+                    <Check className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
             </article>
           ))}
         </div>

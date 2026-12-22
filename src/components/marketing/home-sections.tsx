@@ -1,143 +1,69 @@
-import Image from "next/image";
+﻿import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
-  BookOpen,
-  Building2,
   CalendarDays,
   Check,
-  FileText,
   Globe,
-  HandHeart,
   Landmark,
-  MessagesSquare,
-  Mic2,
-  Music,
   PlayCircle,
   QrCode,
   Receipt,
   ShieldCheck,
   Smartphone,
-  Users,
-  type LucideIcon,
 } from "lucide-react";
 
+import { HeroFeatureShowcase } from "@/components/marketing/hero-feature-showcase";
+import { CommunityShowcase } from "@/components/marketing/community-showcase";
+import { MinistryShowcase } from "@/components/marketing/ministry-showcase";
 import { MarketingSection, ProBadge, SectionHeading } from "@/components/marketing/marketing-section";
 import { Button } from "@/components/ui/button";
-import { COMING_SOON, MARKETING_START_TRIAL_URL } from "@/config/marketing";
-import { SHEPHERD_TRIAL_DAYS, TRIAL_DURATION_DAYS } from "@/lib/subscription/trial";
-import { listTemplateManifests } from "@/lib/templates/registry";
+import { MARKETING_SIGN_IN_URL, MARKETING_START_TRIAL_URL } from "@/config/marketing";
+import { TRIAL_DURATION_DAYS } from "@/lib/subscription/trial";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ Hero */
 
-function MosaicTile({
-  src,
-  alt,
-  label,
-  icon: Icon,
-  className,
-  sizes,
-  priority,
-}: {
-  src: string;
-  alt: string;
-  label: string;
-  icon: LucideIcon;
-  className?: string;
-  sizes: string;
-  priority?: boolean;
-}) {
-  return (
-    <figure className={cn("relative overflow-hidden rounded-[10px] bg-muted", className)}>
-      <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className="object-cover" />
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-foreground/55 via-foreground/0 to-transparent" />
-      <figcaption className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-card/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
-        <Icon className="size-3.5 text-primary" aria-hidden="true" />
-        {label}
-      </figcaption>
-    </figure>
-  );
-}
-
 export function HomeHero() {
   return (
-    <section aria-labelledby="hero-title" className="relative overflow-hidden pb-20 pt-16 sm:pt-20 lg:pb-28 lg:pt-24">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(60%_60%_at_50%_0%,hsl(var(--primary-subtle))_0%,transparent_70%)]"
-      />
-      <div className="container">
-        <div className="mx-auto max-w-5xl text-center">
-          <p className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-card/70 px-3 py-1.5 text-[0.625rem] font-semibold uppercase tracking-[0.1em] text-primary sm:px-4 sm:text-xs sm:tracking-[0.16em]">
-            Church website · Ministry content · Community
-          </p>
-          <h1
-            id="hero-title"
-            className="mt-8 text-balance font-heading text-[2.6rem] leading-[1.02] tracking-tight text-foreground sm:text-6xl lg:text-[4.5rem]"
-          >
-            Your Church. Your Community.{" "}
-            <span className="text-primary lg:block">One Connected Platform.</span>
-          </h1>
-          <p className="mx-auto mt-7 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
-            FaithSouls gives your church a professional website, a home for your sermons and worship
-            songs, and simple tools to organise events, care for members, and connect with your
-            community — all managed from one dashboard.
-          </p>
-          <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Button asChild size="lg" className="w-full rounded-full px-7 sm:w-auto">
-              <a href={MARKETING_START_TRIAL_URL}>Start Your Free Trial</a>
-            </Button>
-            <Button asChild size="lg" variant="outline" className="w-full rounded-full bg-card/60 px-7 sm:w-auto">
-              <Link href="/features">
-                Explore the Platform <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </Button>
+    <section aria-labelledby="hero-title" className="relative overflow-hidden bg-white">
+      <div className="grid lg:min-h-[40rem] lg:grid-cols-2">
+        <div className="relative flex items-center bg-white px-6 py-14 sm:px-10 sm:py-20 lg:py-24 lg:pl-16 lg:pr-12 xl:pl-[max(4rem,calc((100vw-80rem)/2+2rem))]">
+          <div className="max-w-xl">
+            <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/[0.06] px-3.5 py-1.5 text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-primary sm:text-xs">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+              All-in-one church platform
+            </p>
+            <h1
+              id="hero-title"
+              className="mt-7 font-heading text-[2.5rem] leading-[1.06] tracking-tight text-foreground sm:text-5xl lg:text-[3.4rem] xl:text-[3.7rem]"
+            >
+              Everything Your Church Needs to
+              <span className="mt-1 block text-primary">Grow Together.</span>
+            </h1>
+            <p className="mt-6 max-w-md text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
+              Bring your church website, ministry, community, events and giving together in one
+              connected platform.
+            </p>
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Button asChild size="lg" className="w-full rounded-full px-7 sm:w-auto">
+                <a href={MARKETING_START_TRIAL_URL}>
+                  Start Free Trial
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </a>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="w-full rounded-full bg-white px-7 sm:w-auto">
+                <Link href="/#how-it-works">
+                  <PlayCircle className="size-4" aria-hidden="true" />
+                  See How It Works
+                </Link>
+              </Button>
+            </div>
           </div>
-          <p className="mt-5 text-sm text-muted-foreground">
-            {TRIAL_DURATION_DAYS}-day free trial · No payment details needed to start
-          </p>
         </div>
 
-        <div className="mx-auto mt-16 max-w-6xl lg:mt-20">
-          <div className="grid auto-rows-[9.5rem] grid-cols-2 gap-3 sm:auto-rows-[12rem] sm:gap-4 lg:grid-cols-12 lg:auto-rows-[13.5rem]">
-            <MosaicTile
-              src="/templates/parish/hero.jpg"
-              alt="A white wooden church among trees, from the Parish template image library"
-              label="Your church website"
-              icon={Globe}
-              priority
-              sizes="(min-width: 1024px) 42vw, 100vw"
-              className="col-span-2 row-span-2 lg:col-span-5"
-            />
-            <MosaicTile
-              src="/templates/heritage/songs-worship.jpg"
-              alt="A worship team singing with guitar and piano"
-              label="Worship songs"
-              icon={Music}
-              sizes="(min-width: 1024px) 33vw, 50vw"
-              className="lg:col-span-4"
-            />
-            <MosaicTile
-              src="/templates/parish/defaults/about.webp"
-              alt="A pastor warmly greeting a church member"
-              label="Members and care"
-              icon={Users}
-              sizes="(min-width: 1024px) 25vw, 50vw"
-              className="row-span-2 lg:col-span-3"
-            />
-            <MosaicTile
-              src="/templates/heritage/community-chat.jpg"
-              alt="Church members talking together over coffee"
-              label="Community"
-              icon={MessagesSquare}
-              sizes="(min-width: 1024px) 33vw, 50vw"
-              className="lg:col-span-4"
-            />
-          </div>
-          <p className="mt-4 text-center text-xs text-muted-foreground">
-            Photography from the image library included with FaithSouls website templates.
-          </p>
+        <div className="relative border-t border-border lg:border-l lg:border-t-0">
+          <HeroFeatureShowcase />
         </div>
       </div>
     </section>
@@ -151,31 +77,31 @@ const PILLARS = [
     title: "Church website",
     body: "A public website built from a template you choose and the content you publish.",
     items: ["Signature, Heritage, Parish", "Sermons, events, and ministry pages"],
-    href: "/features#website",
+    href: "/features/church-websites",
   },
   {
     title: "Ministry content",
     body: "One organised library for what your church teaches and sings.",
     items: ["Songs and sermons", "Articles, videos, Shorts, and books"],
-    href: "/features#content",
+    href: "/features/ministry-media",
   },
   {
     title: "Community",
     body: "Know your people and keep them connected between Sundays.",
     items: ["Members and groups", "Prayer requests and chat"],
-    href: "/features#community",
+    href: "/features/church-community",
   },
   {
     title: "Activities",
     body: "Publish services and gatherings so people know what's on.",
     items: ["Upcoming and past events", "Registration on Pro"],
-    href: "/features#events",
+    href: "/features/events",
   },
   {
     title: "Giving",
     body: "Gifts go straight to your church by UPI or bank transfer.",
     items: ["UPI QR and UPI ID", "Bank transfer"],
-    href: "/features#giving",
+    href: "/features/online-giving",
   },
 ];
 
@@ -226,71 +152,6 @@ export function HomePillars() {
   );
 }
 
-/* ------------------------------------------------------------- Templates */
-
-const PAGE_LABELS: Partial<Record<string, string>> = {
-  about: "About",
-  sermons: "Sermons",
-  events: "Events",
-  ministries: "Ministries",
-  articles: "Articles",
-  videos: "Videos",
-  give: "Give",
-  prayer: "Prayer",
-  contact: "Contact",
-};
-
-export function HomeTemplates() {
-  const templates = listTemplateManifests().filter((template) => template.implemented);
-  return (
-    <MarketingSection id="templates" tone="navy" labelledBy="templates-title">
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-        <SectionHeading
-          id="templates-title"
-          dark
-          number="02"
-          eyebrow="Website templates"
-          title="A website your church can be proud of"
-          description="Choose a template. Your pages fill with the sermons, events, and ministries you publish, and you can switch templates later."
-        />
-        <Button asChild variant="outline" className="w-fit shrink-0 rounded-full border-background/30 bg-transparent text-background hover:bg-background/10 hover:text-background">
-          <Link href="/features#website">About church websites</Link>
-        </Button>
-      </div>
-      <ul className="mt-14 grid gap-8 md:grid-cols-3 lg:gap-10">
-        {templates.map((template, index) => {
-          const pages = template.supportedSections
-            .map((section) => PAGE_LABELS[section])
-            .filter((label): label is string => Boolean(label));
-          return (
-            <li key={template.id} className={cn(index === 1 && "md:mt-12")}>
-              <TemplateArt
-                id={template.id}
-                name={template.name}
-                className="shadow-[0_30px_60px_-30px_rgba(0,0,0,0.6)] ring-1 ring-background/10"
-              />
-              <div className="mt-6 flex items-baseline justify-between gap-4">
-                <h3 className="font-heading text-2xl text-background">{template.name}</h3>
-                <span className="text-xs uppercase tracking-[0.16em] text-background/50">Template {index + 1}</span>
-              </div>
-              <p className="mt-2 text-background/70">{template.description}</p>
-              {pages.length ? (
-                <p className="mt-4 text-sm leading-relaxed text-background/60">
-                  <span className="sr-only">Pages included: </span>
-                  {pages.join(" · ")}
-                </p>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      <p className="mt-10 text-xs text-background/50">
-        Photography shown is the default imagery each template ships with. Signature uses your church&apos;s own photos.
-      </p>
-    </MarketingSection>
-  );
-}
-
 /** Default imagery that ships with each template. Signature has none, so it shows a style sample. */
 const TEMPLATE_IMAGERY: Partial<Record<string, string>> = {
   heritage: "/templates/heritage/worship-fallback.jpg",
@@ -326,121 +187,16 @@ export function TemplateArt({ id, name, className }: { id: string; name: string;
   );
 }
 
-/* ---------------------------------------------------------- Content bento */
+/* ---------------------------------------------------------- Ministry & Media */
 
 export function HomeContentBento() {
-  return (
-    <MarketingSection id="content" labelledBy="content-title">
-      <SectionHeading
-        id="content-title"
-        number="03"
-        eyebrow="Ministry content"
-        title="Everything you teach and sing, in one library"
-        description="Publish once from your dashboard. Your content appears on your church website for your congregation to find all week."
-      />
-      <div className="mt-14 grid gap-4 md:grid-cols-4 md:grid-rows-[repeat(2,minmax(13rem,auto))]">
-        <article className="relative overflow-hidden rounded-[10px] bg-foreground text-background md:col-span-2 md:row-span-2">
-          <Image
-            src="/templates/heritage/library-fallback.jpg"
-            alt=""
-            fill
-            sizes="(min-width: 768px) 50vw, 100vw"
-            className="object-cover opacity-45"
-          />
-          <div className="relative flex h-full min-h-[20rem] flex-col justify-end p-7 sm:p-9">
-            <Mic2 className="size-6 text-primary-subtle" aria-hidden="true" />
-            <h3 className="mt-4 font-heading text-3xl">Sermons</h3>
-            <p className="mt-2 max-w-sm text-background/80">
-              Keep every message available after Sunday, with its own page on your church website.
-            </p>
-          </div>
-        </article>
-        <article className="flex flex-col justify-between rounded-[10px] bg-primary p-7 text-primary-foreground md:col-span-2">
-          <Music className="size-6" aria-hidden="true" />
-          <div>
-            <h3 className="mt-6 font-heading text-2xl">Worship songs</h3>
-            <p className="mt-2 text-primary-foreground/85">
-              A shared song library for your worship team and congregation.
-            </p>
-          </div>
-        </article>
-        <BentoTile icon={FileText} title="Articles" body="Devotionals, updates, and Christian resources." />
-        <BentoTile icon={PlayCircle} title="Videos and Shorts" body="Teaching and highlights in one place." />
-      </div>
-      <div className="mt-4 flex flex-col gap-4 rounded-[10px] border border-border bg-card p-7 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary">
-            <BookOpen className="size-5" aria-hidden="true" />
-          </span>
-          <div>
-            <h3 className="font-heading text-xl text-foreground">Books</h3>
-            <p className="text-muted-foreground">Share recommended reading with your congregation.</p>
-          </div>
-        </div>
-        <Link href="/features#content" className="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline">
-          See content features <ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
-      </div>
-    </MarketingSection>
-  );
-}
-
-function BentoTile({ icon: Icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
-  return (
-    <article className="flex flex-col justify-between rounded-[10px] border border-border bg-card p-7">
-      <Icon className="size-6 text-primary" aria-hidden="true" />
-      <div>
-        <h3 className="mt-6 font-heading text-xl text-foreground">{title}</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{body}</p>
-      </div>
-    </article>
-  );
+  return <MinistryShowcase />;
 }
 
 /* -------------------------------------------------------------- Community */
 
-const COMMUNITY = [
-  { icon: Users, title: "Members", body: "Bring your congregation into one place, with roles for your church team." },
-  { icon: Building2, title: "Groups and ministries", body: "Organise small groups, teams, and ministries." },
-  { icon: HandHeart, title: "Prayer requests", body: "Members share requests, and your team moderates them." },
-  { icon: MessagesSquare, title: "Community chat", body: "Church and group conversations, on paid plans." },
-];
-
 export function HomeCommunity() {
-  return (
-    <section id="community" aria-labelledby="community-title" className="scroll-mt-20 border-y border-border bg-surface-raised">
-      <div className="grid lg:grid-cols-2">
-        <div className="relative min-h-[18rem] sm:min-h-[24rem] lg:min-h-full">
-          <Image
-            src="/templates/parish/defaults/sermon-1.webp"
-            alt="Church members holding hands in a circle of prayer"
-            fill
-            sizes="(min-width: 1024px) 50vw, 100vw"
-            className="object-cover"
-          />
-        </div>
-        <div className="px-5 py-20 sm:px-10 lg:px-16 lg:py-28 xl:px-24">
-          <SectionHeading
-            id="community-title"
-            number="04"
-            eyebrow="Church community"
-            title="Care for your church family between Sundays"
-          />
-          <dl className="mt-12 grid gap-x-10 gap-y-9 sm:grid-cols-2">
-            {COMMUNITY.map(({ icon: Icon, title, body }) => (
-              <div key={title} className="border-l-2 border-primary/40 pl-5">
-                <dt className="flex items-center gap-2 font-heading text-lg text-foreground">
-                  <Icon className="size-4 text-primary" aria-hidden="true" />
-                  {title}
-                </dt>
-                <dd className="mt-2 text-sm leading-relaxed text-muted-foreground">{body}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </div>
-    </section>
-  );
+  return <CommunityShowcase />;
 }
 
 /* ----------------------------------------------------------------- Events */
@@ -464,7 +220,7 @@ export function HomeEvents() {
             <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
               <CheckItem>Upcoming and past events</CheckItem>
               <CheckItem>Event pages on your website</CheckItem>
-              <CheckItem>Within your plan's limits</CheckItem>
+              <CheckItem>Within your plan&apos;s limits</CheckItem>
             </ul>
           </div>
           <div className="rounded-[10px] border border-primary/40 bg-primary-subtle p-7 sm:translate-y-8">
@@ -481,7 +237,22 @@ export function HomeEvents() {
           </div>
         </div>
       </div>
+      <div className="mt-16 sm:mt-14">
+        <ExploreLink href="/features/events">Explore Events</ExploreLink>
+      </div>
     </MarketingSection>
+  );
+}
+
+function ExploreLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="group inline-flex items-center gap-2 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4"
+    >
+      <span className="border-b-2 border-primary/40 pb-0.5 transition-colors group-hover:border-primary">{children}</span>
+      <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
+    </Link>
   );
 }
 
@@ -521,7 +292,7 @@ export function HomeGiving() {
               Directly to the church
             </p>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <CheckItem>Funds go directly to your church's account</CheckItem>
+              <CheckItem>Funds go directly to your church&apos;s account</CheckItem>
               <CheckItem>FaithSouls does not receive or hold donations</CheckItem>
               <CheckItem>Card payments to churches are not available</CheckItem>
             </ul>
@@ -529,6 +300,7 @@ export function HomeGiving() {
           <p className="text-sm text-muted-foreground">
             Giving is included in Starter and Pro, in Indian Rupees. It is not part of the free trial.
           </p>
+          <ExploreLink href="/features/online-giving">Learn About Online Giving</ExploreLink>
         </div>
         <GivingFlow />
       </div>
@@ -622,115 +394,253 @@ export function DomainStages({
 
 /* ------------------------------------------------------------ Shepherd AI */
 
-const SHEPHERD_SCOPE = [
-  "Scripture and Bible study",
-  "Questions about the Christian faith",
-  "Sermon and ministry preparation",
-  "Prayer guidance",
-  "Help using FaithSouls",
+const SHEPHERD_PROMPTS = [
+  { label: "Prepare a Sermon", pos: "lg:left-[5%] lg:top-[17%]" },
+  { label: "Bible Study", pos: "lg:right-[5%] lg:top-[24%]" },
+  { label: "10-Minute Message", pos: "lg:left-[9%] lg:bottom-[27%]" },
 ];
 
-export function HomeShepherd() {
+function ShepherdVisual() {
   return (
-    <MarketingSection id="shepherd-ai" tone="navy" labelledBy="shepherd-title">
-      <div className="grid gap-12 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-20">
+    <div className="relative isolate overflow-hidden rounded-[2rem] bg-[hsl(214_38%_15%)] px-6 pb-8 pt-12 text-center shadow-[0_60px_100px_-50px_hsl(214_38%_10%/0.7)] sm:px-10 lg:flex lg:min-h-[35rem] lg:flex-col lg:items-center lg:justify-center lg:py-16">
+      {/* Warm light and concentric arcs */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 bg-[radial-gradient(48%_42%_at_50%_36%,hsl(var(--primary)/0.30),transparent_72%)]"
+      />
+      <svg aria-hidden="true" viewBox="0 0 600 600" className="absolute inset-0 -z-10 size-full" preserveAspectRatio="xMidYMid slice">
+        <g fill="none" stroke="#F6EBDD" strokeOpacity="0.12">
+          <circle cx="300" cy="230" r="120" />
+          <circle cx="300" cy="230" r="190" strokeDasharray="2 7" />
+          <circle cx="300" cy="230" r="270" />
+        </g>
+        {/* open book, drawn beneath the emblem */}
+        <g fill="none" stroke="#E9A27F" strokeOpacity="0.55" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M300 500 C260 478 200 474 150 486 L150 428 C200 416 260 420 300 442 C340 420 400 416 450 428 L450 486 C400 474 340 478 300 500 Z" />
+          <path d="M300 442 L300 500" />
+        </g>
+      </svg>
+
+      <div className="relative mx-auto flex size-28 items-center justify-center rounded-full bg-[hsl(214_38%_15%)] shadow-[0_0_0_8px_rgba(246,235,221,0.06),0_0_70px_10px_hsl(var(--primary)/0.35)] sm:size-32 lg:mb-0 lg:-mt-24">
         <Image
           src="/icons/shepherd-ai-256.webp"
           alt="Shepherd AI emblem"
           width={256}
           height={256}
-          className="mx-auto size-40 rounded-full sm:size-52 lg:mx-0"
+          className="size-full rounded-full"
         />
-        <div>
-          <SectionHeading
-            id="shepherd-title"
-            dark
-            number="08"
-            eyebrow="Shepherd AI"
-            title="An assistant for ministry preparation"
-            description="Shepherd AI is built into your FaithSouls workspace and stays focused on faith and ministry."
-          />
-          <ul className="mt-8 flex flex-wrap gap-2.5">
-            {SHEPHERD_SCOPE.map((item) => (
-              <li key={item} className="rounded-full border border-background/20 px-4 py-2 text-sm text-background/85">
-                {item}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-8 max-w-2xl text-sm leading-relaxed text-background/60">
-            Shepherd AI is an AI assistant, not a pastor or spiritual authority. Review its answers before
-            you use them. Available for the first {SHEPHERD_TRIAL_DAYS} days of the trial; usage on paid
-            plans depends on your plan.
-          </p>
+      </div>
+
+      <figure className="relative mx-auto mt-8 max-w-xs lg:mt-10">
+        <blockquote className="font-heading text-xl leading-snug text-[#F6EBDD] sm:text-2xl">
+          &ldquo;The Lord is my shepherd; I shall not want.&rdquo;
+        </blockquote>
+        <figcaption className="mt-2 text-xs uppercase tracking-[0.22em] text-[#E9A27F]">Psalm 23:1</figcaption>
+      </figure>
+
+      {/* Prompts the assistant offers, placed around the emblem on large screens */}
+      <ul className="relative mt-8 flex flex-wrap justify-center gap-2 lg:mt-0 lg:contents">
+        {SHEPHERD_PROMPTS.map((p) => (
+          <li
+            key={p.label}
+            className={cn(
+              "rounded-full border border-[#F6EBDD]/20 bg-[#F6EBDD]/[0.07] px-4 py-2 text-xs font-medium text-[#F6EBDD] backdrop-blur-sm lg:absolute lg:text-sm",
+              p.pos
+            )}
+          >
+            {p.label}
+          </li>
+        ))}
+      </ul>
+
+      <div className="relative mt-8 flex w-full max-w-sm items-center justify-between gap-3 rounded-full bg-[#F6EBDD] py-2.5 pl-5 pr-2.5 text-left shadow-[0_20px_40px_-20px_rgba(0,0,0,0.6)] lg:absolute lg:inset-x-10 lg:bottom-10 lg:mx-auto lg:mt-0">
+        <span className="truncate text-xs text-[#24211F]/60 sm:text-sm">Ask Shepherd about Scripture, faith, or ministry…</span>
+        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <ArrowRight className="size-4 -rotate-90" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function HomeShepherd() {
+  return (
+    <section
+      id="shepherd-ai"
+      aria-labelledby="shepherd-title"
+      className="scroll-mt-20 bg-[hsl(40_45%_96%)] py-20 sm:py-24 lg:py-28"
+    >
+      <div className="container">
+        <div className="grid items-center gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16 xl:gap-24">
+          <div>
+            <p className="text-[0.7rem] font-semibold uppercase tracking-[0.3em] text-primary">Shepherd AI</p>
+            <h2
+              id="shepherd-title"
+              className="mt-6 text-balance font-heading text-[2.6rem] leading-[1.02] tracking-tight text-foreground sm:text-6xl lg:text-[4rem]"
+            >
+              A thoughtful companion for <span className="text-primary">your ministry.</span>
+            </h2>
+            <p className="mt-6 max-w-md text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
+              Built into your FaithSouls workspace, Shepherd AI helps you prepare, study and ask, so the time you
+              spend on ministry goes further.
+            </p>
+
+            <p className="mt-10 max-w-lg font-heading text-2xl leading-[1.35] text-foreground/45 sm:text-[1.7rem]">
+              Prepare a <span className="italic text-foreground">sermon</span>. Study{" "}
+              <span className="text-primary">Scripture</span> in depth. Find{" "}
+              <span className="underline decoration-primary/40 decoration-2 underline-offset-[6px] text-foreground">
+                faith and ministry guidance
+              </span>{" "}
+              when you need it.
+            </p>
+
+            <Link
+              href="/features/shepherd-ai"
+              className="group mt-10 inline-flex h-12 items-center gap-3 rounded-full bg-foreground px-7 text-sm font-semibold text-background transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              Discover Shepherd AI
+              <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+            </Link>
+            <p className="mt-8 max-w-sm text-xs leading-relaxed text-muted-foreground">
+              Shepherd AI is an AI assistant, not a pastor or spiritual authority. Review its responses and use your
+              own judgment.
+            </p>
+          </div>
+
+          <ShepherdVisual />
         </div>
       </div>
-    </MarketingSection>
+    </section>
   );
 }
 
 /* ----------------------------------------------------------- How it works */
 
+const field = "flex h-8 flex-1 items-center rounded-md border border-border bg-white px-2.5 text-[11px] text-muted-foreground";
+const smallBtn = "inline-flex h-8 shrink-0 items-center rounded-md bg-primary px-3 text-[11px] font-semibold text-primary-foreground";
+
 const STEPS = [
-  { title: "Create your account", body: "Sign up with your email. No payment details needed." },
-  { title: "Set up your church", body: "Add your church details in a short guided setup." },
-  { title: "Choose a template", body: "Pick Signature, Heritage, or Parish for your website." },
-  { title: "Publish and invite", body: "Add content and invite your members from your dashboard." },
+  {
+    title: "Create your account",
+    body: "Sign up with your email and create your FaithSouls account.",
+    preview: (
+      <div className="flex items-center gap-2">
+        <span className={field}>Email address</span>
+        <span className={smallBtn}>Sign up</span>
+      </div>
+    ),
+  },
+  {
+    title: "Set up your church",
+    body: "Add your church name and essential details through the guided setup.",
+    preview: (
+      <div className="flex items-center gap-2">
+        <span className={field}>Church name</span>
+        <span className={smallBtn}>Continue</span>
+      </div>
+    ),
+  },
+  {
+    title: "Choose your website template",
+    body: "Choose from Signature, Heritage or Parish to establish your church's online presence.",
+    preview: (
+      <div className="grid grid-cols-3 gap-2">
+        {[
+          ["Signature", "/templates/signature/preview.svg"],
+          ["Heritage", "/templates/heritage/preview.svg"],
+          ["Parish", "/templates/parish/preview.svg"],
+        ].map(([name, src]) => (
+          <div key={name}>
+            <div className="relative aspect-[3/2] overflow-hidden rounded border border-border bg-muted">
+              <Image src={src!} alt="" fill unoptimized sizes="80px" className="object-cover" />
+            </div>
+            <p className="mt-1 text-center text-[10px] font-medium text-foreground">{name}</p>
+          </div>
+        ))}
+      </div>
+    ),
+  },
+  {
+    title: "Publish and invite",
+    body: "Publish your church website and invite your members to join your workspace.",
+    preview: (
+      <div className="flex items-center gap-2">
+        <span className={smallBtn}>Publish</span>
+        <span className="inline-flex h-8 items-center rounded-md border border-border bg-white px-3 text-[11px] font-semibold text-foreground">
+          Invite members
+        </span>
+      </div>
+    ),
+  },
 ];
 
 export function HomeHowItWorks() {
   return (
-    <MarketingSection id="how-it-works" labelledBy="how-title">
-      <SectionHeading
-        id="how-title"
-        number="09"
-        eyebrow="How it works"
-        title="From sign-up to a live church website"
-        align="center"
-      />
-      <ol className="relative mt-16 grid gap-10 md:grid-cols-4 md:gap-6">
-        <span aria-hidden="true" className="absolute left-[12.5%] right-[12.5%] top-6 hidden h-px bg-border-strong md:block" />
-        {STEPS.map((step, index) => (
-          <li key={step.title} className="relative text-center">
-            <span className="relative mx-auto flex size-12 items-center justify-center rounded-full border border-primary/40 bg-background font-heading text-lg text-primary">
-              {index + 1}
-            </span>
-            <h3 className="mt-5 font-heading text-xl text-foreground">{step.title}</h3>
-            <p className="mx-auto mt-2 max-w-[16rem] text-sm text-muted-foreground">{step.body}</p>
-          </li>
-        ))}
-      </ol>
-    </MarketingSection>
-  );
-}
+    <section
+      id="how-it-works"
+      aria-labelledby="how-title"
+      className="relative scroll-mt-20 overflow-hidden bg-gradient-to-b from-[hsl(40_45%_96%)] to-[hsl(30_50%_93%)] py-20 sm:py-24 lg:py-28"
+    >
+      <div className="container">
+        <div className="mx-auto max-w-3xl text-center">
+          <p className="text-[0.7rem] font-semibold uppercase tracking-[0.26em] text-primary">How it works</p>
+          <h2
+            id="how-title"
+            className="mt-5 text-balance font-heading text-[2.3rem] leading-[1.06] tracking-tight text-foreground sm:text-5xl lg:text-[3.3rem]"
+          >
+            From sign-up to a <span className="text-primary">live church website.</span>
+          </h2>
+          <p className="mx-auto mt-6 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
+            Four simple steps to bring your church online. Create your account, set up your church and publish your
+            website without complicated technical setup.
+          </p>
+        </div>
 
-/* ------------------------------------------------------------ Coming soon */
-
-export function HomeComingSoon() {
-  return (
-    <MarketingSection id="coming-soon" tone="raised" labelledBy="coming-soon-title" className="py-16 sm:py-20 lg:py-20">
-      <div className="grid gap-10 lg:grid-cols-[0.7fr_1.3fr] lg:items-start">
-        <SectionHeading
-          id="coming-soon-title"
-          number="11"
-          eyebrow="Coming soon"
-          title="What we're building next"
-          description="Planned, not yet available to purchase. We'll announce each one when it's ready."
-        />
-        <ul className="grid gap-px overflow-hidden rounded-[10px] border border-dashed border-border-strong bg-border sm:grid-cols-2">
-          {COMING_SOON.map((item) => (
-            <li key={item.title} className="bg-surface-raised p-6">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="font-heading text-lg text-foreground">{item.title}</h3>
-                <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground">
-                  Soon
+        <ol className="relative mt-14 grid overflow-hidden rounded-2xl border border-[hsl(30_30%_86%)] bg-white shadow-[0_30px_70px_-50px_hsl(var(--foreground)/0.35)] sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map((step, index) => (
+            <li
+              key={step.title}
+              className="group relative flex flex-col border-b border-[hsl(30_30%_90%)] p-6 last:border-b-0 sm:[&:nth-child(odd)]:border-r sm:[&:nth-child(3)]:border-b-0 lg:border-b-0 lg:border-r lg:last:border-r-0 lg:p-7"
+            >
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-primary transition-transform duration-500 group-hover:scale-x-100 motion-reduce:transition-none"
+              />
+              <div className="flex items-center gap-3">
+                <span className="font-heading text-3xl leading-none text-primary/70 transition-colors group-hover:text-primary">
+                  {String(index + 1).padStart(2, "0")}
                 </span>
+                {index < STEPS.length - 1 ? (
+                  <span aria-hidden="true" className="hidden h-px flex-1 bg-gradient-to-r from-primary/40 to-primary/0 lg:block" />
+                ) : null}
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">{item.description}</p>
+              <h3 className="mt-5 font-heading text-xl leading-snug text-foreground">{step.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+              <div className="mt-auto pt-6">
+                <div aria-hidden="true" className="rounded-lg border border-[hsl(30_30%_90%)] bg-[hsl(40_45%_97%)] p-3">
+                  {step.preview}
+                </div>
+              </div>
             </li>
           ))}
-        </ul>
+        </ol>
+
+        <div className="mt-10 flex flex-col items-center gap-5 text-center">
+          <Link
+            href="/how-it-works"
+            className="text-sm font-semibold text-foreground underline decoration-primary/50 decoration-2 underline-offset-[6px] transition-colors hover:text-primary"
+          >
+            See the full walkthrough
+          </Link>
+          <Button asChild size="lg" className="rounded-full px-8">
+            <a href={MARKETING_START_TRIAL_URL}>
+              Launch Your Church Website Free
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </a>
+          </Button>
+        </div>
       </div>
-    </MarketingSection>
+    </section>
   );
 }
 
@@ -738,23 +648,68 @@ export function HomeComingSoon() {
 
 export function FinalCta() {
   return (
-    <section aria-labelledby="final-cta" className="bg-primary text-primary-foreground">
-      <div className="container py-20 text-center sm:py-24 lg:py-28">
-        <h2 id="final-cta" className="mx-auto max-w-3xl text-balance font-heading text-4xl leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
+    <section
+      aria-labelledby="final-cta"
+      className="relative overflow-hidden bg-gradient-to-b from-[#FCEBDD] to-[#FFF8F0]"
+    >
+      <div className="container relative z-10 pb-24 pt-12 text-center sm:pb-24 sm:pt-14 lg:pb-28 lg:pt-16">
+        <p className="inline-flex items-center gap-4 text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-[#D85D2D]">
+          <span aria-hidden="true" className="h-px w-8 bg-[#D85D2D]/50 sm:w-12" />
+          Bring your church online
+          <span aria-hidden="true" className="h-px w-8 bg-[#D85D2D]/50 sm:w-12" />
+        </p>
+        <h2
+          id="final-cta"
+          className="mx-auto mt-5 max-w-3xl text-balance font-heading text-4xl leading-[1.05] tracking-tight text-[#24211F] sm:text-5xl lg:text-6xl"
+        >
           Bring your church community closer.
         </h2>
-        <p className="mx-auto mt-6 max-w-xl text-lg text-primary-foreground/85">
+        <p className="mx-auto mt-5 max-w-xl text-base text-[#24211F]/80 sm:text-lg">
           Start your {TRIAL_DURATION_DAYS}-day free trial. No payment details are needed to begin.
         </p>
-        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Button asChild size="lg" className="w-full rounded-full bg-card px-8 text-foreground hover:bg-background sm:w-auto">
-            <a href={MARKETING_START_TRIAL_URL}>Start Your Free Trial</a>
-          </Button>
-          <Button asChild size="lg" variant="ghost" className="w-full rounded-full px-7 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground sm:w-auto">
-            <Link href="/pricing">View pricing</Link>
-          </Button>
+        <div className="mt-7 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-8">
+          <a
+            href={MARKETING_START_TRIAL_URL}
+            className="group inline-flex h-14 w-full items-center justify-center gap-3 rounded-full bg-[#D85D2D] px-9 text-base font-semibold text-white shadow-[0_16px_32px_-14px_rgba(216,93,45,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#c75224] hover:shadow-[0_20px_36px_-14px_rgba(216,93,45,0.85)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D85D2D] focus-visible:ring-offset-2 sm:w-auto"
+          >
+            Start Your Free Trial
+            <ArrowRight className="size-5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+          </a>
+          <a
+            href={MARKETING_SIGN_IN_URL}
+            className="text-base font-semibold text-[#24211F] underline decoration-[#D85D2D]/60 decoration-2 underline-offset-[6px] transition-colors hover:text-[#D85D2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D85D2D]/50"
+          >
+            Sign in
+          </a>
         </div>
       </div>
+
+      {/* Understated landscape: a short, soft transition into the footer */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1440 100"
+        preserveAspectRatio="xMidYMax slice"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-14 w-full sm:h-16 lg:h-20"
+      >
+        <path d="M0 70 C180 45 340 55 520 70 C720 88 900 82 1100 62 C1240 48 1350 52 1440 60 L1440 100 L0 100 Z" fill="#F7D9C2" opacity="0.7" />
+        <path d="M0 88 C200 72 420 82 640 92 C860 100 1100 80 1440 84 L1440 100 L0 100 Z" fill="#F3C9A9" opacity="0.65" />
+        <g fill="#EBB48D" opacity="0.8">
+          <rect x="1235" y="58" width="52" height="42" />
+          <path d="M1229 60 L1261 44 L1293 60 Z" />
+          <rect x="1250" y="34" width="22" height="26" />
+          <path d="M1247 36 L1261 20 L1275 36 Z" />
+          <rect x="1259" y="6" width="4" height="16" />
+          <rect x="1254" y="11" width="14" height="3" />
+          <circle cx="1200" cy="82" r="13" />
+          <circle cx="1330" cy="80" r="15" />
+        </g>
+      </svg>
     </section>
   );
 }
+
+
+
+
+
+

@@ -18,9 +18,11 @@ import {
   type PlanComparisonValue,
 } from "@/lib/subscription/plans";
 import { cn } from "@/lib/utils";
-import type { BillingInterval } from "@/types/subscription";
+import type { BillingInterval, PlanId } from "@/types/subscription";
 
-const AVAILABLE_PLANS = [PLANS.free, PLANS.starter, PLANS.professional];
+type MarketingPlanId = Extract<PlanId, "free" | "starter" | "professional">;
+
+const AVAILABLE_PLAN_IDS: readonly MarketingPlanId[] = ["free", "starter", "professional"];
 
 function OfferLabel() {
   return (
@@ -95,17 +97,19 @@ export function MarketingPricingCards() {
         </button>
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
-        {AVAILABLE_PLANS.map((plan) => (
+        {AVAILABLE_PLAN_IDS.map((planId) => {
+          const plan = PLANS[planId];
+          return (
           <article
-            key={plan.id}
+            key={planId}
             className={cn(
               "flex flex-col rounded-[10px] border bg-card p-6 sm:p-8",
               plan.highlighted ? "border-primary shadow-modal" : "border-border"
             )}
-            aria-labelledby={`plan-${plan.id}`}
+            aria-labelledby={`plan-${planId}`}
           >
             <div className="flex items-center justify-between gap-3">
-              <h3 id={`plan-${plan.id}`} className="font-heading text-xl text-foreground">
+              <h3 id={`plan-${planId}`} className="font-heading text-xl text-foreground">
                 {plan.name}
               </h3>
               {plan.highlighted ? (
@@ -115,7 +119,7 @@ export function MarketingPricingCards() {
               ) : null}
             </div>
             <p className="mt-2 text-sm text-muted-foreground">{plan.tagline}</p>
-            <PlanPrice planId={plan.id} interval={interval} />
+            <PlanPrice planId={planId} interval={interval} />
             <ul className="mt-6 flex-1 space-y-3">
               {plan.highlights.map((item) => (
                 <li key={item} className="flex gap-3 text-sm text-foreground">
@@ -126,11 +130,12 @@ export function MarketingPricingCards() {
             </ul>
             <Button asChild className="mt-8 w-full" variant={plan.highlighted ? "default" : "outline"}>
               <a href={MARKETING_START_TRIAL_URL}>
-                {plan.id === "free" ? "Start Your Free Trial" : `Start with ${plan.name}`}
+                {planId === "free" ? "Start Your Free Trial" : `Start with ${plan.name}`}
               </a>
             </Button>
           </article>
-        ))}
+          );
+        })}
       </div>
       <div className="grid gap-6 md:grid-cols-2">
         {[

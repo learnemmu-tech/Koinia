@@ -1,22 +1,17 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+﻿import Link from "next/link";
 
 import {
   FinalCta,
   HomeCommunity,
-  HomeComingSoon,
   HomeContentBento,
-  HomeDomains,
   HomeEvents,
   HomeGiving,
   HomeHero,
   HomeHowItWorks,
-  HomePillars,
   HomeShepherd,
-  HomeTemplates,
 } from "@/components/marketing/home-sections";
+import { PlatformShowcase } from "@/components/marketing/platform-showcase";
 import { MarketingFaq } from "@/components/marketing/marketing-faq";
-import { MarketingPricingCards } from "@/components/marketing/marketing-pricing";
 import { MarketingSection, SectionHeading } from "@/components/marketing/marketing-section";
 import { JsonLd } from "@/components/seo/json-ld";
 import { MARKETING_FAQ } from "@/config/marketing";
@@ -64,38 +59,13 @@ export default function MarketingHomePage() {
         ]}
       />
       <HomeHero />
-      <HomePillars />
-      <HomeTemplates />
+      <PlatformShowcase />
       <HomeContentBento />
       <HomeCommunity />
       <HomeEvents />
       <HomeGiving />
-      <HomeDomains />
       <HomeShepherd />
       <HomeHowItWorks />
-
-      <MarketingSection id="pricing" tone="white" labelledBy="pricing-title">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <SectionHeading
-            id="pricing-title"
-            number="10"
-            eyebrow="Pricing"
-            title="Simple monthly plans"
-            description="Start with a free trial, then choose the plan that fits your congregation. Pro adds event registration and custom domains."
-          />
-          <Link
-            href="/pricing#compare"
-            className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Compare all plan features <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </div>
-        <div className="mt-14">
-          <MarketingPricingCards />
-        </div>
-      </MarketingSection>
-
-      <HomeComingSoon />
 
       <MarketingSection id="faq" labelledBy="faq-title">
         <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
@@ -122,3 +92,4 @@ export default function MarketingHomePage() {
     </>
   );
 }
+

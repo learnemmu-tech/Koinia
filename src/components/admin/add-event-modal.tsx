@@ -40,6 +40,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import {
   createEventFormSchema,
+  type EventFormInput,
   type EventFormValues,
 } from "@/lib/event-form-validation";
 import { createEvent, updateEvent } from "@/lib/content-mutations-client";
@@ -96,7 +97,7 @@ export function AddEventModal({
     [initialEvent?.eventDate]
   );
 
-  const form = useForm<EventFormValues>({
+  const form = useForm<EventFormInput, unknown, EventFormValues>({
     resolver: zodResolver(eventSchema),
     defaultValues: {
       title: "",
@@ -182,7 +183,7 @@ export function AddEventModal({
         location: values.location.trim(),
         status: values.status,
         inviteOtherChurches:
-          contentScope === "organization" ? values.inviteOtherChurches : false,
+          contentScope === "organization" ? values.inviteOtherChurches === true : false,
         bannerImage: initialEvent?.bannerImage ?? "",
       };
 
@@ -482,7 +483,7 @@ export function AddEventModal({
                         <input
                           type="radio"
                           className="mt-1"
-                          checked={!field.value}
+                          checked={field.value !== true}
                           disabled={loading}
                           onChange={() => field.onChange(false)}
                         />
@@ -499,7 +500,7 @@ export function AddEventModal({
                         <input
                           type="radio"
                           className="mt-1"
-                          checked={field.value}
+                          checked={field.value === true}
                           disabled={loading}
                           onChange={() => field.onChange(true)}
                         />

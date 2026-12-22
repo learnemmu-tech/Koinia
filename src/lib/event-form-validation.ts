@@ -151,4 +151,10 @@ export function createEventFormSchema(initialEventDate?: string) {
   });
 }
 
-export type EventFormValues = z.infer<ReturnType<typeof createEventFormSchema>>;
+type EventFormSchema = ReturnType<typeof createEventFormSchema>;
+
+/** Values held by the form before Zod applies defaults. */
+export type EventFormInput = z.input<EventFormSchema>;
+
+/** Values after validation. `inviteOtherChurches` is always a boolean. */
+export type EventFormValues = z.output<EventFormSchema>;

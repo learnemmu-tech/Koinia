@@ -179,7 +179,7 @@ export async function respondToEventInvitation(input: {
 
     const allowed = await userCanManageChurch(
       input.clerkUserId,
-      input.clerkEmail,
+      input.clerkEmail ?? undefined,
       invite.receivingChurchId
     );
     if (!allowed) {

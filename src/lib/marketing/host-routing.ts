@@ -15,6 +15,13 @@ export const MARKETING_INTERNAL_PREFIX = "/marketing";
 export const MARKETING_PUBLIC_PATHS = [
   "/",
   "/features",
+  "/features/ministry-media",
+  "/features/church-community",
+  "/features/events",
+  "/features/online-giving",
+  "/features/shepherd-ai",
+  "/features/church-websites",
+  "/how-it-works",
   "/pricing",
   "/about",
   "/contact",

@@ -33,7 +33,7 @@ const PROMOS: Record<string, Promo> = {
     eyebrow: "How it works",
     title: "From sign-up to a live church website.",
     description: "Sign up with your email. No payment details needed.",
-    href: "/#how-it-works",
+    href: "/how-it-works",
     cta: "How it works",
   },
   Features: {
@@ -43,7 +43,7 @@ const PROMOS: Record<string, Promo> = {
     eyebrow: MARKETING_FEATURES[0].eyebrow,
     title: MARKETING_FEATURES[0].title,
     description: MARKETING_FEATURES[0].summary,
-    href: "/features#website",
+    href: "/features/church-websites",
     cta: MARKETING_FEATURES[0].eyebrow,
   },
   Solutions: {
@@ -74,17 +74,26 @@ const PROMOS: Record<string, Promo> = {
  */
 const GROUPS: Record<string, { heading: string; hrefs: string[] }[]> = {
   Platform: [
-    { heading: "The platform", hrefs: ["/#platform", "/#templates"] },
-    { heading: "Setup and roadmap", hrefs: ["/#how-it-works", "/#coming-soon"] },
+    { heading: "The platform", hrefs: ["/features"] },
+    { heading: "Setup", hrefs: ["/how-it-works"] },
   ],
   Features: [
     {
       heading: "Website and content",
-      hrefs: ["/features#website", "/features#content", "/features#domains"],
+      hrefs: [
+        "/features/church-websites",
+        "/features/ministry-media",
+        "/features/church-websites#custom-domains",
+      ],
     },
     {
       heading: "Serve your people",
-      hrefs: ["/features#community", "/features#events", "/features#giving", "/features#shepherd-ai"],
+      hrefs: [
+        "/features/church-community",
+        "/features/events",
+        "/features/online-giving",
+        "/features/shepherd-ai",
+      ],
     },
   ],
   Solutions: [{ heading: "By role", hrefs: [] }],

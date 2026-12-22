@@ -1,11 +1,19 @@
-import Link from "next/link";
+﻿import Link from "next/link";
+import { Facebook, Instagram, Linkedin, Youtube, type LucideIcon } from "lucide-react";
 
 import { MarketingWordmark } from "@/components/marketing/marketing-wordmark";
-import { MARKETING_CONTACT_EMAIL, MARKETING_SIGN_IN_URL, MARKETING_START_TRIAL_URL } from "@/config/marketing";
+import { MARKETING_SOCIAL_LINKS } from "@/config/marketing";
 import { REGISTRY } from "@/legal/placeholders";
 
 const linkClass =
-  "rounded-sm text-sm text-background/70 transition-colors hover:text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-subtle";
+  "inline-block rounded-sm text-base text-[#705D50] transition-all duration-200 hover:translate-x-0.5 hover:text-[#D85D2D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D85D2D]/50";
+
+const SOCIALS: { key: keyof typeof MARKETING_SOCIAL_LINKS; label: string; icon: LucideIcon }[] = [
+  { key: "instagram", label: "FaithSouls on Instagram", icon: Instagram },
+  { key: "facebook", label: "FaithSouls on Facebook", icon: Facebook },
+  { key: "linkedin", label: "FaithSouls on LinkedIn", icon: Linkedin },
+  { key: "youtube", label: "FaithSouls on YouTube", icon: Youtube },
+];
 
 type FooterLink = { label: string; href: string; external?: boolean };
 
@@ -14,17 +22,15 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     title: "Platform",
     links: [
       { label: "Features", href: "/features" },
-      { label: "Website templates", href: "/#templates" },
-      { label: "Pricing", href: "/pricing" },
-      { label: "Coming soon", href: "/#coming-soon" },
+      { label: "How It Works", href: "/how-it-works" },
     ],
   },
   {
     title: "Solutions",
     links: [
-      { label: "For pastors", href: "/features#for-pastors" },
-      { label: "For administrators", href: "/features#for-administrators" },
-      { label: "For ministry leaders", href: "/features#for-ministry-leaders" },
+      { label: "For Pastors", href: "/features#for-pastors" },
+      { label: "For Administrators", href: "/features#for-administrators" },
+      { label: "For Ministry Leaders", href: "/features#for-ministry-leaders" },
     ],
   },
   {
@@ -32,7 +38,6 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     links: [
       { label: "About", href: "/about" },
       { label: "Contact", href: "/contact" },
-      { label: "FAQ", href: "/faq" },
     ],
   },
   {
@@ -47,25 +52,46 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
 
 export function MarketingFooter() {
   return (
-    <footer className="bg-foreground text-background">
-      <div className="container grid gap-12 py-16 lg:grid-cols-[1.2fr_2fr] lg:py-20">
-        <div className="space-y-5">
-          <MarketingWordmark className="text-2xl text-background focus-visible:ring-offset-foreground" />
-          <p className="max-w-xs text-background/70">Your Church. Your Community. One Connected Platform.</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            <a className="font-medium text-primary-subtle underline-offset-4 hover:underline" href={MARKETING_START_TRIAL_URL}>
-              Start free trial
-            </a>
-            <a className={linkClass} href={MARKETING_SIGN_IN_URL}>
-              Sign in
-            </a>
-          </div>
+    <footer className="bg-[#FFF8F0] text-[#24211F]">
+      <div className="container grid gap-14 py-16 sm:py-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)] lg:gap-24 lg:py-24">
+        <div className="space-y-5 lg:border-r lg:border-[#E8D5C4] lg:pr-12">
+          <MarketingWordmark className="text-4xl" />
+          <p className="max-w-[20rem] text-balance text-base leading-relaxed text-[#705D50]">
+            Your Church. Your Community. One Connected Platform.
+          </p>
+          <ul className="flex gap-3 pt-2">
+            {SOCIALS.map(({ key, label, icon: Icon }) => {
+              const href = MARKETING_SOCIAL_LINKS[key];
+              const base =
+                "flex size-10 items-center justify-center rounded-full bg-[#FCEBDD] text-[#705D50] transition-all duration-200";
+              return (
+                <li key={key}>
+                  {href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={label}
+                      className={`${base} hover:-translate-y-0.5 hover:bg-[#D85D2D] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D85D2D]/50`}
+                    >
+                      <Icon className="size-[1.1rem]" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    // No URL configured yet: shown for layout, but not a link.
+                    <span role="img" aria-label={`${label} (link not configured)`} className={`${base} opacity-70`}>
+                      <Icon className="size-[1.1rem]" aria-hidden="true" />
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        <div className="grid grid-cols-2 gap-10 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-12 sm:grid-cols-4 lg:gap-x-10">
           {COLUMNS.map((column) => (
-            <nav key={column.title} aria-label={column.title} className="space-y-4">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-background">{column.title}</h2>
-              <ul className="space-y-2.5">
+            <nav key={column.title} aria-label={column.title}>
+              <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[#D85D2D]">{column.title}</h2>
+              <ul className="mt-6 space-y-4">
                 {column.links.map((link) => (
                   <li key={link.href}>
                     {link.external ? (
@@ -84,17 +110,16 @@ export function MarketingFooter() {
           ))}
         </div>
       </div>
-      <div className="border-t border-background/10">
-        <div className="container flex flex-col gap-2 py-6 text-xs text-background/60 sm:flex-row sm:items-center sm:justify-between">
+      <div className="container">
+        <div className="border-t border-[#E8D5C4] py-8 text-[0.8rem] leading-relaxed text-[#705D50]">
           <p>
             © {new Date().getFullYear()} {REGISTRY.tradingName}. FaithSouls is operated by {REGISTRY.tradingName},
             Hyderabad, India.
           </p>
-          <a className="hover:text-background" href={`mailto:${MARKETING_CONTACT_EMAIL}`}>
-            {MARKETING_CONTACT_EMAIL}
-          </a>
         </div>
       </div>
     </footer>
   );
 }
+
+

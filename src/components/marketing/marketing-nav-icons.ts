@@ -23,6 +23,15 @@ import {
 /** One icon per existing menu destination, chosen for what the item is about. */
 export const MARKETING_NAV_ICONS: Record<string, LucideIcon> = {
   "/#platform": LayoutDashboard,
+  "/features": LayoutDashboard,
+  "/how-it-works": ListOrdered,
+  "/features/church-websites": Church,
+  "/features/ministry-media": Library,
+  "/features/church-community": UsersRound,
+  "/features/events": CalendarDays,
+  "/features/online-giving": HeartHandshake,
+  "/features/church-websites#custom-domains": Globe,
+  "/features/shepherd-ai": Sparkles,
   "/#templates": LayoutTemplate,
   "/#how-it-works": ListOrdered,
   "/#coming-soon": Hourglass,
