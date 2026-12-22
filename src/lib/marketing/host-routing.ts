@@ -31,8 +31,6 @@ export const MARKETING_PUBLIC_PATHS = [
 /** Paths the apex serves as-is instead of redirecting to the application host. */
 const APEX_PASSTHROUGH_PREFIXES = ["/api/", "/trpc/", "/_next/", "/c/", "/legal"];
 const APEX_PASSTHROUGH_EXACT = new Set(["/robots.txt", "/sitemap.xml", "/manifest.webmanifest"]);
-/** Webhooks and Next internals must never be redirected, even on www. */
-const WWW_PASSTHROUGH_PREFIXES = ["/api/", "/trpc/", "/_next/"];
 
 /**
  * Marketing paths that the application also serves. On a shared host a
@@ -89,6 +87,15 @@ export function isMarketingApexHost(
 
 export function isMarketingWwwHost(hostname: string): boolean {
   return normalizeHost(hostname) === MARKETING_WWW_HOST;
+}
+
+function isMarketingDomainOrigin(origin: string): boolean {
+  try {
+    const host = normalizeHost(new URL(origin).host);
+    return host === MARKETING_APEX_HOST || host === MARKETING_WWW_HOST || host === MARKETING_DEV_HOST;
+  } catch {
+    return false;
+  }
 }
 
 export function isMarketingInternalPath(pathname: string): boolean {
@@ -151,12 +158,10 @@ export function marketingHostDecision(input: {
   const appOrigin = input.appOrigin.replace(/\/+$/, "");
   const canRewrite = isSafeToRewrite(input.method);
 
-  if (isMarketingWwwHost(host)) {
-    if (hasPrefix(pathname, WWW_PASSTHROUGH_PREFIXES)) return { action: "none" };
-    return { action: "redirect", location: `${MARKETING_ORIGIN}${pathname}${search}` };
-  }
-
-  if (isMarketingApexHost(host, nodeEnv)) {
+  // www and the apex serve identical content. Which one is canonical is decided
+  // by the Vercel domain settings; redirecting between them here as well loops
+  // forever whenever the two disagree (apex -> www at the edge, www -> apex here).
+  if (isMarketingApexHost(host, nodeEnv) || isMarketingWwwHost(host)) {
     if (isMarketingInternalPath(pathname)) {
       return { action: "redirect", location: `${marketingInternalToPublic(pathname)}${search}` };
     }
@@ -168,6 +173,9 @@ export function marketingHostDecision(input: {
     if (APEX_PASSTHROUGH_EXACT.has(pathname)) return { action: "none" };
     if (hasPrefix(pathname, APEX_PASSTHROUGH_PREFIXES)) return { action: "none" };
     if (looksLikeStaticFile(pathname)) return { action: "none" };
+    // When the app is configured to live on the marketing domain itself, the
+    // application serves these paths here; redirecting would target this host again.
+    if (!appOrigin || isMarketingDomainOrigin(appOrigin)) return { action: "none" };
     return { action: "redirect", location: `${appOrigin}${pathname}${search}` };
   }
 
