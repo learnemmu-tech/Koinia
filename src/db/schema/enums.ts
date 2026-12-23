@@ -259,6 +259,7 @@ export const churchVideoProviderEnum = pgEnum("church_video_provider", [
   "youtube",
   "vimeo",
   "instagram",
+  "facebook",
 ]);
 
 export type ChurchVideoProvider =

@@ -170,6 +170,7 @@ function PlatformContentForm({
         short={loaded.record}
         onClose={onClose}
         onSaved={onSaved}
+        getToken={getToken}
       />
     );
   }

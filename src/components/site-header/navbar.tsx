@@ -23,7 +23,7 @@ export async function Navbar() {
         >
           <ImageWithFallback
             src={siteConfig.icon}
-            fallback="/images/logo.png"
+            fallback={siteConfig.icon}
             alt=""
             aria-hidden
             width={30}

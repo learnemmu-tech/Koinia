@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 
+import { authorizeStorageFileRead } from "@/lib/storage/file-access";
 import { readObject } from "@/lib/storage/s3";
-import { publicObjectIsReadable } from "@/lib/storage/stored-objects";
 
 type RouteContext = { params: Promise<{ key: string[] }> };
 
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   const { key } = await context.params;
   const objectKey = key.map((part) => decodeURIComponent(part)).join("/");
   if (
@@ -16,7 +16,7 @@ export async function GET(_request: Request, context: RouteContext) {
   ) {
     return new NextResponse(null, { status: 404 });
   }
-  if (!(await publicObjectIsReadable(objectKey))) {
+  if (!(await authorizeStorageFileRead(request, objectKey))) {
     return new NextResponse(null, { status: 404 });
   }
 

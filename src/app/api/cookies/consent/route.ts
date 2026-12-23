@@ -11,6 +11,7 @@ import {
   choicesForAction,
 } from "@/lib/cookies/consent";
 import { getAppUserByClerkId } from "@/lib/postgres/app-user";
+import { isUniqueViolation } from "@/lib/postgres/with-connection-retry";
 import { rateLimitCookieConsent } from "@/lib/rate-limit";
 
 const ACTIONS = new Set<ConsentAction>([
@@ -63,17 +64,24 @@ export async function POST(request: Request) {
     .limit(1);
   if (existing[0]) return NextResponse.json({ ok: true, duplicate: true });
 
-  await db.insert(cookieConsentEvents).values({
-    anonymousId,
-    userId: appUser?.id,
-    action,
-    categories,
-    consentVersion: COOKIE_CONSENT_VERSION,
-    policyVersion: COOKIE_POLICY_VERSION,
-    originHost: host,
-    locale: (body.locale || "en").slice(0, 12),
-    idempotencyKey,
-  });
+  try {
+    await db.insert(cookieConsentEvents).values({
+      anonymousId,
+      userId: appUser?.id,
+      action,
+      categories,
+      consentVersion: COOKIE_CONSENT_VERSION,
+      policyVersion: COOKIE_POLICY_VERSION,
+      originHost: host,
+      locale: (body.locale || "en").slice(0, 12),
+      idempotencyKey,
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return NextResponse.json({ ok: true, duplicate: true });
+    }
+    throw error;
+  }
 
   return NextResponse.json({ ok: true, categories });
 }

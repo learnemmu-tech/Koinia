@@ -13,7 +13,7 @@ export function HomeProfileSection() {
         <div className="flex items-center gap-3 p-4 sm:min-w-[240px] sm:max-w-xs sm:shrink-0 md:min-w-[260px] lg:p-5">
           <div className="relative shrink-0">
             <ImageWithFallback
-              src={siteConfig.profile.image || "/images/logo.png"}
+              src={siteConfig.profile.image || "/images/profile.png"}
               fallback="/images/profile.png"
               alt={siteConfig.profile.name}
               width={64}

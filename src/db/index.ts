@@ -15,7 +15,7 @@ const globalForDb = globalThis as unknown as {
   pgPoolKey?: string;
 };
 
-function getPool(): Pool {
+export function getPool(): Pool {
   if (globalForDb.pgPool && globalForDb.pgPoolKey === POOL_KEY) {
     return globalForDb.pgPool;
   }

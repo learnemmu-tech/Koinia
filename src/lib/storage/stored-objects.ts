@@ -286,7 +286,42 @@ export async function recordReadyChurchMedia(input: {
       published: input.visibility === "public_read",
       readyAt: new Date(),
     })
-    .onConflictDoNothing({ target: storedObjects.objectKey });
+    .onConflictDoUpdate({
+      target: storedObjects.objectKey,
+      set: {
+        mimeType: input.mimeType,
+        extension: input.extension,
+        sizeBytes: size,
+        visibility: input.visibility,
+        purpose: input.purpose,
+        status: "ready",
+        published: input.visibility === "public_read",
+        readyAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+}
+
+export async function syncShortStoredObjectVisibility(input: {
+  videoUrl?: string | null;
+  thumbnailUrl?: string | null;
+  published: boolean;
+  visibility: string;
+}): Promise<void> {
+  const { getStorageObjectKeyFromUrl } = await import("@/lib/storage/object-storage");
+  const keys = [input.videoUrl, input.thumbnailUrl]
+    .map((url) => getStorageObjectKeyFromUrl(url))
+    .filter((key): key is string => Boolean(key));
+  if (keys.length === 0) return;
+  const isPublic = input.published && input.visibility === "public";
+  await db
+    .update(storedObjects)
+    .set({
+      visibility: isPublic ? "public_read" : "private",
+      published: isPublic,
+      updatedAt: new Date(),
+    })
+    .where(inArray(storedObjects.objectKey, keys));
 }
 
 export async function publicObjectIsReadable(objectKey: string): Promise<boolean> {

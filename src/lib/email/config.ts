@@ -78,7 +78,7 @@ export const emailConfig = {
   appUrl: getAppUrl(),
   appName: process.env.EMAIL_BRAND_NAME?.trim() || "FaithSouls",
   productName: siteConfig.name,
-  logoUrl: `${getAppUrl()}/images/logo.png`,
+  logoUrl: "",
   privacyUrl: `${getAppUrl()}/legal/privacy`,
   contactEmail: identities.support.address,
   sendingDomain: VERIFIED_EMAIL_DOMAIN,

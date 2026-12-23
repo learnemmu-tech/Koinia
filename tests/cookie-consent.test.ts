@@ -52,4 +52,9 @@ test("analytics scripts are not mounted from the root layout", () => {
   assert.equal(layout.includes("CookieConsent"), true);
   const gate = readFileSync("src/components/cookies/cookie-consent.tsx", "utf8");
   assert.ok(gate.includes("analyticsAllowed ? <Analytics />"));
+  assert.ok(gate.includes("clearPreferenceCookies"));
+  const locale = readFileSync("src/i18n/provider.tsx", "utf8");
+  assert.ok(locale.includes("preferencesAllowed()"));
+  const sidebar = readFileSync("src/components/ui/sidebar.tsx", "utf8");
+  assert.ok(sidebar.includes("preferencesAllowed()"));
 });

@@ -9,9 +9,8 @@ import {
 import { getPaymentProvider } from "@/lib/payments";
 import {
   applyRazorpaySubscriptionEvent,
-  claimRazorpayWebhookEvent,
   failSubscriptionCheckoutByProviderId,
-  markRazorpayWebhookEventProcessed,
+  processClaimedRazorpayWebhookEvent,
 } from "@/lib/subscription/razorpay-subscription-server";
 import { notifySubscriptionPaymentFailed } from "@/lib/subscription/subscription-payment-notice";
 
@@ -71,24 +70,24 @@ export async function POST(request: Request) {
         });
         const eventId =
           subscriptionEvent.id ?? createHash("sha256").update(payload).digest("hex");
-        const claimed = await claimRazorpayWebhookEvent({
-          eventId,
-          eventType: subscriptionEvent.event,
-          subscriptionId: paymentSubscriptionId,
-        });
-        if (claimed === "already_processed") {
-          return NextResponse.json({ received: true });
-        }
-        await failSubscriptionCheckoutByProviderId(paymentSubscriptionId);
-        try {
-          await notifySubscriptionPaymentFailed({
-            razorpaySubscriptionId: paymentSubscriptionId,
-            paymentId: payment?.id,
-          });
-        } catch {
-          console.error("[webhooks/razorpay] payment failed email skipped");
-        }
-        await markRazorpayWebhookEventProcessed(eventId);
+        await processClaimedRazorpayWebhookEvent(
+          {
+            eventId,
+            eventType: subscriptionEvent.event,
+            subscriptionId: paymentSubscriptionId,
+          },
+          async () => {
+            await failSubscriptionCheckoutByProviderId(paymentSubscriptionId);
+            try {
+              await notifySubscriptionPaymentFailed({
+                razorpaySubscriptionId: paymentSubscriptionId,
+                paymentId: payment?.id,
+              });
+            } catch {
+              console.error("[webhooks/razorpay] payment failed email skipped");
+            }
+          }
+        );
         return NextResponse.json({ received: true });
       }
     }
@@ -100,26 +99,25 @@ export async function POST(request: Request) {
 
       const eventId =
         subscriptionEvent.id ?? createHash("sha256").update(payload).digest("hex");
-      const claimed = await claimRazorpayWebhookEvent({
-        eventId,
-        eventType: subscriptionEvent.event,
-        subscriptionId: subscription.id,
-      });
+      const claimed = await processClaimedRazorpayWebhookEvent(
+        {
+          eventId,
+          eventType: subscriptionEvent.event,
+          subscriptionId: subscription.id,
+        },
+        async () => {
+          const applied = await applyRazorpaySubscriptionEvent(
+            subscription,
+            subscriptionEvent.event
+          );
+          if (!applied) {
+            throw new Error("Subscription event could not be applied.");
+          }
+        }
+      );
       if (claimed === "already_processed") {
         return NextResponse.json({ received: true });
       }
-
-      const applied = await applyRazorpaySubscriptionEvent(
-        subscription,
-        subscriptionEvent.event
-      );
-      if (!applied) {
-        return NextResponse.json(
-          { error: "Subscription event could not be applied." },
-          { status: 500 }
-        );
-      }
-      await markRazorpayWebhookEventProcessed(eventId);
       return NextResponse.json({ received: true });
     }
 

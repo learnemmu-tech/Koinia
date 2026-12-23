@@ -28,15 +28,18 @@ import {
   type PlatformShortDetails,
 } from "@/lib/super-admin/platform-content-actions";
 import type { ShortVisibility } from "@/types/video-short";
+import { ShortUrlPreview } from "@/components/shorts/short-url-preview";
 
 export function PlatformShortEditDialog({
   short,
   onClose,
   onSaved,
+  getToken,
 }: {
   short: PlatformShortDetails;
   onClose: () => void;
   onSaved: () => void;
+  getToken?: (forceRefresh?: boolean) => Promise<string | null>;
 }) {
   const [title, setTitle] = useState(short.title);
   const [description, setDescription] = useState(short.description);
@@ -44,6 +47,7 @@ export function PlatformShortEditDialog({
   const [visibility, setVisibility] = useState<ShortVisibility>(
     short.visibility
   );
+  const [videoUrl, setVideoUrl] = useState(short.videoUrl ?? "");
   const [saving, setSaving] = useState(false);
 
   async function handleSubmit(event: React.FormEvent) {
@@ -60,6 +64,7 @@ export function PlatformShortEditDialog({
       description,
       topic,
       visibility,
+      videoUrl,
     });
     setSaving(false);
 
@@ -82,12 +87,30 @@ export function PlatformShortEditDialog({
         <DialogHeader>
           <DialogTitle>Edit platform Short</DialogTitle>
           <DialogDescription>
-            Update the details shown on the public Shorts feed. The video itself
-            cannot be replaced here.
+            Update the details and external video URL shown on the public Shorts
+            feed. Existing uploaded videos stay playable until you replace them.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="mx-auto w-full max-w-[180px]">
+            <ShortUrlPreview
+              videoUrl={videoUrl}
+              title={title || "Short preview"}
+              storedVideoUrl={short.videoUrl}
+              storedThumbnailUrl={short.thumbnailUrl}
+              getToken={getToken}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="platform-short-url">Video URL</Label>
+            <Input
+              id="platform-short-url"
+              value={videoUrl}
+              onChange={(event) => setVideoUrl(event.target.value)}
+              placeholder="https://www.youtube.com/shorts/…"
+            />
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="platform-short-title">Title</Label>
             <Input

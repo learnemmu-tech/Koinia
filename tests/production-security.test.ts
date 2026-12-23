@@ -130,11 +130,79 @@ test("mutating API routes declare an auth boundary", () => {
   assert.deepEqual(missing, []);
 });
 
-test("open graph route does not fetch a caller-supplied image", () => {
+test("open graph route fetches caller images only from allowlisted hosts", () => {
   const source = readFileSync(join(root, "src", "app", "api", "og", "route.tsx"), "utf8");
-  assert.equal(source.includes('searchParams.get("image")'), false);
-  assert.match(source, /redirect: "manual"/);
+  assert.match(source, /searchParams\.get\("image"\)/);
   assert.match(source, /evaluateRemoteFetchUrl/);
+  assert.match(source, /redirect: "manual"/);
+  assert.match(source, /allowedHosts = \[site\.hostname\]/);
+  assert.match(source, /Image redirects are not allowed/);
+  const allowed = ["www.faithsouls.com"];
+  assert.equal(
+    evaluateRemoteFetchUrl("https://www.faithsouls.com/api/storage/file/songs/cover.jpg", allowed)
+      .ok,
+    true
+  );
+  assert.equal(
+    evaluateRemoteFetchUrl("https://evil.example/cover.jpg", allowed).ok,
+    false
+  );
+  assert.equal(
+    evaluateRemoteFetchUrl("http://www.faithsouls.com/cover.jpg", allowed).ok,
+    false
+  );
+  assert.equal(
+    evaluateRemoteFetchUrl("https://user:pass@www.faithsouls.com/cover.jpg", allowed).ok,
+    false
+  );
+});
+
+test("subscription webhook processing claims each event under an advisory lock", () => {
+  const source = readFileSync(
+    join(root, "src", "lib", "subscription", "razorpay-subscription-server.ts"),
+    "utf8"
+  );
+  assert.match(source, /pg_advisory_lock/);
+  assert.match(source, /pg_advisory_unlock/);
+  assert.match(source, /processedAt/);
+  const route = readFileSync(
+    join(root, "src", "app", "api", "webhooks", "razorpay", "route.ts"),
+    "utf8"
+  );
+  assert.match(route, /processClaimedRazorpayWebhookEvent/);
+  assert.match(route, /verifyRazorpayWebhookSignature/);
+});
+
+test("storage upload routes apply the authenticated upload rate limit", () => {
+  const start = readFileSync(join(root, "src", "app", "api", "storage", "uploads", "route.ts"), "utf8");
+  const complete = readFileSync(
+    join(root, "src", "app", "api", "storage", "uploads", "[objectId]", "complete", "route.ts"),
+    "utf8"
+  );
+  assert.match(start, /rateLimitUploadRequest\(decoded\.uid\)/);
+  assert.match(complete, /rateLimitUploadRequest\(decoded\.uid\)/);
+});
+
+test("private storage file reads fail closed without access metadata", () => {
+  const rules = readFileSync(join(root, "src", "lib", "storage", "stored-object-rules.ts"), "utf8");
+  const route = readFileSync(
+    join(root, "src", "app", "api", "storage", "file", "[...key]", "route.ts"),
+    "utf8"
+  );
+  const access = readFileSync(join(root, "src", "lib", "storage", "file-access.ts"), "utf8");
+  assert.match(rules, /if \(!row\) return false;/);
+  assert.match(route, /authorizeStorageFileRead/);
+  assert.match(access, /canViewShort/);
+  assert.match(access, /userCanAccessChurchContent/);
+});
+
+test("book uploads validate file signatures", () => {
+  const cover = readFileSync(join(root, "src", "app", "api", "books", "[id]", "cover", "route.ts"), "utf8");
+  const pdf = readFileSync(join(root, "src", "app", "api", "books", "[id]", "file", "route.ts"), "utf8");
+  assert.match(cover, /sniffObjectSignature/);
+  assert.match(cover, /imageExtensionMatches/);
+  assert.match(pdf, /looksLikePdf/);
+  assert.doesNotMatch(pdf, /file\.type === "application\/pdf"/);
 });
 
 test("subscription activation fails closed", () => {

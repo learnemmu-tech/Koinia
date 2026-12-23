@@ -14,6 +14,8 @@ import { useRouter } from "next/navigation";
 import { setCookie } from "cookies-next";
 import { NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 
+import { preferencesAllowed } from "@/lib/cookies/client-consent";
+
 import {
   LOCALE_COOKIE,
   LOCALE_COOKIE_MAX_AGE,
@@ -53,11 +55,13 @@ export function I18nProvider({
 
   const setLocale = useCallback((nextLocale: Locale) => {
     const resolved = parseLocale(nextLocale);
-    setCookie(LOCALE_COOKIE, resolved, {
-      path: "/",
-      maxAge: LOCALE_COOKIE_MAX_AGE,
-      sameSite: "lax",
-    });
+    if (preferencesAllowed()) {
+      setCookie(LOCALE_COOKIE, resolved, {
+        path: "/",
+        maxAge: LOCALE_COOKIE_MAX_AGE,
+        sameSite: "lax",
+      });
+    }
     void localeMessages[resolved]().then((nextMessages) => {
       setMessages(nextMessages);
       startTransition(() => {

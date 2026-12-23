@@ -63,6 +63,8 @@ export type PlatformShortDetails = {
   description: string;
   topic: string;
   visibility: ShortVisibility;
+  videoUrl: string | null;
+  thumbnailUrl: string | null;
 };
 
 export type PlatformContentRecord =
@@ -224,6 +226,8 @@ export async function loadPlatformContentRecord(
           description: parsed.description,
           topic: parsed.topic,
           visibility: short.visibility,
+          videoUrl: short.videoUrl,
+          thumbnailUrl: short.thumbnailUrl,
         },
       };
     }
@@ -238,6 +242,7 @@ export async function updatePlatformShortDetails(input: {
   description: string;
   topic: string;
   visibility: ShortVisibility;
+  videoUrl?: string;
 }): Promise<PlatformContentActionResult> {
   await requirePlatformSuperAdmin();
 
@@ -263,6 +268,22 @@ export async function updatePlatformShortDetails(input: {
       category: resolveShortCategory(input.topic),
       visibility: input.visibility,
     });
+    if (input.videoUrl?.trim()) {
+      const short = await getShortById(input.id);
+      if (short?.videoUrl) {
+        await publishShort({
+          shortId: input.id,
+          clerkId: userId,
+          email: sessionClaims?.email as string | undefined,
+          videoUrl: input.videoUrl.trim(),
+          thumbnailUrl: short.thumbnailUrl,
+          caption: buildShortCaption(input.title, input.description, input.topic),
+          category: resolveShortCategory(input.topic),
+          visibility: input.visibility,
+          publish: Boolean(short.publishedAt),
+        });
+      }
+    }
   } catch (error) {
     console.error("[super-admin] platform short update failed:", error);
     return { ok: false, error: "Could not update this Short." };

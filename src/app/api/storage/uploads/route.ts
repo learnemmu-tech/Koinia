@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { verifyBearerToken } from "@/lib/email/verify-auth";
+import { rateLimitUploadRequest } from "@/lib/rate-limit";
 import { userCanManageChurch } from "@/lib/postgres/session";
 import {
   STORED_OBJECT_PURPOSES,
@@ -22,6 +23,13 @@ export async function POST(request: Request) {
   try {
     const decoded = await verifyBearerToken(request);
     if (!decoded) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const rate = await rateLimitUploadRequest(decoded.uid);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Too many uploads. Please try again later." },
+        { status: 429 }
+      );
+    }
     const body = (await request.json()) as {
       churchId?: string;
       filename?: string;

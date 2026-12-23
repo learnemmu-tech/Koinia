@@ -51,7 +51,7 @@ test("user-facing sources do not contain FaithConnectHub branding", () => {
       continue;
     }
     const text = readFileSync(file, "utf8");
-    if (text.includes("FaithConnectHub")) hits.push(rel);
+    if (text.includes("FaithConnectHub") || text.includes("FaithConnect")) hits.push(rel);
   }
 
   assert.deepEqual(hits, []);

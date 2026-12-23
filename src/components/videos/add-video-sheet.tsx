@@ -6,7 +6,8 @@ import { toast } from "sonner";
 
 import { SHORT_CATEGORIES, type ShortCategory } from "@/types/video-short";
 import { parseChurchVideoUrl } from "@/lib/media-url-validation";
-import { createChurchVideo } from "@/lib/videos-client";
+import { createChurchVideo, updateChurchVideo } from "@/lib/videos-client";
+import type { ChurchVideo } from "@/types/church-video";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +37,7 @@ type AddVideoSheetProps = {
   onSaved?: () => void;
   contentScope?: "organization" | "platform_public";
   churchId?: string;
+  video?: ChurchVideo | null;
 };
 
 const fieldInputClass =
@@ -48,14 +50,16 @@ export function AddVideoSheet({
   onSaved,
   contentScope = "organization",
   churchId = "",
+  video = null,
 }: AddVideoSheetProps) {
-  const [title, setTitle] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [externalUrl, setExternalUrl] = React.useState("");
-  const [thumbnailUrl, setThumbnailUrl] = React.useState("");
-  const [category, setCategory] = React.useState<ShortCategory>("Other");
-  const [tags, setTags] = React.useState("");
-  const [published, setPublished] = React.useState(true);
+  const editing = Boolean(video);
+  const [title, setTitle] = React.useState(video?.title ?? "");
+  const [description, setDescription] = React.useState(video?.description ?? "");
+  const [externalUrl, setExternalUrl] = React.useState(video?.externalUrl ?? "");
+  const [thumbnailUrl, setThumbnailUrl] = React.useState(video?.thumbnailUrl ?? "");
+  const [category, setCategory] = React.useState<ShortCategory>(video?.category ?? "Other");
+  const [tags, setTags] = React.useState(video?.tags.join(", ") ?? "");
+  const [published, setPublished] = React.useState(video?.published ?? true);
   const [saving, setSaving] = React.useState(false);
   useTrialWriteMountGuard(
     { action: "create", resource: "video", contentScope },
@@ -64,14 +68,20 @@ export function AddVideoSheet({
   );
 
   function reset() {
-    setTitle("");
-    setDescription("");
-    setExternalUrl("");
-    setThumbnailUrl("");
-    setCategory("Other");
-    setTags("");
-    setPublished(true);
+    setTitle(video?.title ?? "");
+    setDescription(video?.description ?? "");
+    setExternalUrl(video?.externalUrl ?? "");
+    setThumbnailUrl(video?.thumbnailUrl ?? "");
+    setCategory(video?.category ?? "Other");
+    setTags(video?.tags.join(", ") ?? "");
+    setPublished(video?.published ?? true);
   }
+
+  React.useEffect(() => {
+    if (open) reset();
+    // Reset when the sheet opens for create or a different video.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, video?.id]);
 
   React.useEffect(() => {
     const parsed = parseChurchVideoUrl(externalUrl);
@@ -83,7 +93,7 @@ export function AddVideoSheet({
   async function handleSave() {
     const parsed = parseChurchVideoUrl(externalUrl);
     if (!parsed) {
-      toast.error("Enter a YouTube, Vimeo, or Instagram video URL.");
+      toast.error("Enter a supported YouTube, Vimeo, Instagram, or Facebook video URL.");
       return;
     }
     if (!title.trim()) {
@@ -99,24 +109,36 @@ export function AddVideoSheet({
 
     setSaving(true);
     try {
-      await createChurchVideo(
-        {
-          title: title.trim(),
-          description: description.trim(),
-          externalUrl: parsed.canonicalUrl,
-          thumbnailUrl: thumbnailUrl.trim() || parsed.thumbnailUrl,
-          category,
-          tags: tags
-            .split(",")
-            .map((tag) => tag.trim())
-            .filter(Boolean),
-          published,
-          contentScope,
-          churchId: contentScope === "organization" ? churchId : undefined,
-        },
-        token
+      const payload = {
+        title: title.trim(),
+        description: description.trim(),
+        externalUrl: parsed.canonicalUrl,
+        thumbnailUrl: thumbnailUrl.trim() || parsed.thumbnailUrl,
+        category,
+        tags: tags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+        published,
+      };
+      if (video) {
+        await updateChurchVideo(video.id, payload, token);
+      } else {
+        await createChurchVideo(
+          {
+            ...payload,
+            contentScope,
+            churchId: contentScope === "organization" ? churchId : undefined,
+          },
+          token
+        );
+      }
+      toast.success(
+        video ?
+          "Video updated."
+        : published ? "Video published."
+        : "Video saved as a draft."
       );
-      toast.success(published ? "Video published." : "Video saved as a draft.");
       reset();
       onOpenChange(false);
       onSaved?.();
@@ -145,10 +167,10 @@ export function AddVideoSheet({
       >
         <div className="border-b border-border/60 px-5 py-4 sm:px-6">
           <SheetHeader className="space-y-1 text-left">
-            <SheetTitle>Add Video</SheetTitle>
+            <SheetTitle>{editing ? "Edit Video" : "Add Video"}</SheetTitle>
             <SheetDescription>
-              Link official church video from YouTube, Vimeo, or Instagram. Files
-              are not uploaded.
+              Link an official church video from YouTube, Vimeo, Instagram, or
+              Facebook. Files are not uploaded.
             </SheetDescription>
           </SheetHeader>
         </div>
@@ -160,7 +182,7 @@ export function AddVideoSheet({
               id="video-url"
               value={externalUrl}
               onChange={(event) => setExternalUrl(event.target.value)}
-              placeholder="https://www.youtube.com/watch?v=…"
+              placeholder="https://www.youtube.com/watch?v=… or a Facebook video URL"
               className={fieldInputClass}
             />
           </div>
@@ -250,7 +272,7 @@ export function AddVideoSheet({
               </>
             : <>
                 <Plus className="size-4" aria-hidden />
-                Add Video
+                {editing ? "Save Video" : "Add Video"}
               </>
             }
           </Button>

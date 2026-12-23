@@ -276,7 +276,7 @@ export function HomeHeroSectionClient({
       <div className="relative grid grid-cols-1 md:grid-cols-2">
         <div className="flex flex-col justify-center px-5 py-5 sm:px-6 md:px-7 md:py-5">
           <p className="text-[10px] font-medium uppercase tracking-[2px] text-muted-foreground md:text-[11px]">
-            Faith Connect Hub
+            FaithSouls
           </p>
 
           <div

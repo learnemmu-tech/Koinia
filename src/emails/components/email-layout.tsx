@@ -59,7 +59,7 @@ export function EmailLayout({
 }: EmailLayoutProps) {
   const accent = safeAccent(brand?.accentColor);
   const churchName = brand?.name?.trim();
-  const logo = safeLogo(brand?.logoUrl) ?? emailConfig.logoUrl;
+  const logo = safeLogo(brand?.logoUrl);
   const wordmark = churchName || emailConfig.appName;
 
   return (
@@ -90,23 +90,25 @@ export function EmailLayout({
             </Text>
             <Hr style={{ borderColor: accent, borderTopWidth: "2px", margin: "0 0 4px" }} />
             <Hr style={{ borderColor: accent, borderTopWidth: "1px", margin: "0" }} />
-            <Img
-              src={logo}
-              width="44"
-              height="44"
-              alt={wordmark}
-              title={wordmark}
-              style={{
-                display: "block",
-                margin: "18px auto 8px",
-                width: "44px",
-                height: "44px",
-                border: "0",
-                outline: "none",
-                textDecoration: "none",
-                borderRadius: "8px",
-              }}
-            />
+            {logo ? (
+              <Img
+                src={logo}
+                width="44"
+                height="44"
+                alt={wordmark}
+                title={wordmark}
+                style={{
+                  display: "block",
+                  margin: "18px auto 8px",
+                  width: "44px",
+                  height: "44px",
+                  border: "0",
+                  outline: "none",
+                  textDecoration: "none",
+                  borderRadius: "8px",
+                }}
+              />
+            ) : null}
             <Text
               style={{
                 fontSize: "30px",

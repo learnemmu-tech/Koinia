@@ -4,6 +4,8 @@ import React from "react";
 import { Loader2, Play, Volume2, VolumeX } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { resolveShortPlayback } from "@/lib/media-url-validation";
+import { ExternalVideoEmbed } from "@/components/videos/external-video-embed";
 
 type ShortVideoPlayerProps = {
   src: string;
@@ -45,7 +47,9 @@ export const ShortVideoPlayer = React.memo(function ShortVideoPlayer({
   const hideTimerRef = React.useRef<number | null>(null);
   const waitingTimerRef = React.useRef<number | null>(null);
   const mutedRef = React.useRef(muted);
-  const playableSrc = attachSrc ? (src?.trim() ?? "") : "";
+  const playback = resolveShortPlayback(src);
+  const playableSrc =
+    attachSrc && playback.kind === "legacy-file" ? (src?.trim() ?? "") : "";
 
   function clearWaitingTimer() {
     if (waitingTimerRef.current) {
@@ -180,6 +184,31 @@ export const ShortVideoPlayer = React.memo(function ShortVideoPlayer({
     video.load();
     applyMuted(mutedRef.current);
     void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+  }
+
+  if (playback.kind !== "legacy-file") {
+    return (
+      <div
+        className={cn(
+          "relative w-full overflow-hidden bg-black",
+          immersive ? "h-full rounded-none" : "aspect-[9/16] rounded-2xl",
+          className
+        )}
+      >
+        {attachSrc ?
+          <ExternalVideoEmbed
+            src={playback.embedUrl}
+            title="Short"
+            originalUrl={playback.canonicalUrl || src}
+            vertical
+            className="h-full"
+          />
+        : poster ?
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={poster} alt="" className="size-full object-cover" />
+        : <div className="size-full bg-muted" aria-hidden />}
+      </div>
+    );
   }
 
   return (

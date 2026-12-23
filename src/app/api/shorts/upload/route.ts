@@ -10,36 +10,30 @@ import {
   shortStoragePathPrefix,
   userCanManageShortRecord,
 } from "@/lib/postgres/shorts";
-import {
-  userCanAccessChurchContent,
-} from "@/lib/postgres/session";
+import { userCanAccessChurchContent } from "@/lib/postgres/session";
 import { isSubscriptionLimitError } from "@/lib/subscription/subscription-server";
 import { TRIAL_EXPIRED_MESSAGE } from "@/lib/subscription/trial";
-import {
-  MAX_SHORT_THUMBNAIL_BYTES,
-  MAX_SHORT_VIDEO_BYTES,
-} from "@/types/video-short";
+import { MAX_SHORT_THUMBNAIL_BYTES } from "@/types/video-short";
 import {
   createShortSignedUpload,
-  deleteStoredMediaUrls,
   getPublicStorageUrl,
   isOwnedShortObjectKey,
   uploadShortObject,
 } from "@/lib/storage/object-storage";
-import { recordReadyChurchMedia } from "@/lib/storage/stored-objects";
+import {
+  recordReadyChurchMedia,
+  syncShortStoredObjectVisibility,
+} from "@/lib/storage/stored-objects";
+import { readObjectPrefix } from "@/lib/storage/s3";
 
-const VIDEO_EXTENSIONS = new Set(["mp4", "webm", "mov", "m4v"]);
 const IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp"]);
 
-/** JSON sign/complete calls are short. Video bytes go to S3 with a presigned PUT. */
+/** JSON sign/complete calls are short. Thumbnail bytes may also go through this route. */
 export const maxDuration = 60;
 
 function getExtension(mimeType: string, fileName: string): string {
   const map: Record<string, string> = {
-    "video/mp4": "mp4",
-    "video/webm": "webm",
-    "video/quicktime": "mov",
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",
@@ -120,62 +114,72 @@ function storagePathPrefixForShort(short: Awaited<ReturnType<typeof getShortById
   return shortStoragePathPrefix(short);
 }
 
-function validateSlotFile(input: {
-  slot: "video" | "thumbnail";
+function validateThumbnailFile(input: {
   mimeType: string;
   fileName: string;
   size: number;
 }) {
   const ext = getExtension(input.mimeType, input.fileName);
-
-  if (input.slot === "video") {
-    const isVideo =
-      input.mimeType.startsWith("video/") || VIDEO_EXTENSIONS.has(ext);
-    if (!isVideo) {
-      return { error: "Please upload a valid video file (MP4, WebM, or MOV)." };
-    }
-    if (input.size > MAX_SHORT_VIDEO_BYTES) {
-      return { error: "Video must be 50 MB or smaller." };
-    }
-  } else {
-    const isImage =
-      IMAGE_MIME_TYPES.has(input.mimeType) || IMAGE_EXTENSIONS.has(ext);
-    if (!isImage) {
-      return { error: "Cover image must be JPG, PNG, or WebP." };
-    }
-    if (input.size > MAX_SHORT_THUMBNAIL_BYTES) {
-      return { error: "Cover image must be 2 MB or smaller." };
-    }
+  const isImage =
+    IMAGE_MIME_TYPES.has(input.mimeType) || IMAGE_EXTENSIONS.has(ext);
+  if (!isImage) {
+    return { error: "Cover image must be JPG, PNG, or WebP." };
   }
-
+  if (input.size > MAX_SHORT_THUMBNAIL_BYTES) {
+    return { error: "Cover image must be 2 MB or smaller." };
+  }
   return { ext };
 }
 
-async function finalizeSlot(input: {
+function looksLikeThumbnail(buffer: Buffer): boolean {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return true;
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return true;
+  }
+  return (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WEBP"
+  );
+}
+
+async function finalizeThumbnail(input: {
   short: NonNullable<Awaited<ReturnType<typeof getShortById>>>;
-  slot: "video" | "thumbnail";
   publicUrl: string;
 }) {
-  const replaceUrl =
-    input.slot === "video" ? input.short.videoUrl : input.short.thumbnailUrl;
-
-  if (replaceUrl && replaceUrl !== input.publicUrl) {
-    await deleteStoredMediaUrls(replaceUrl);
-  }
-
-  if (input.slot === "thumbnail") {
-    await setShortThumbnailUrl(input.short.id, input.publicUrl);
-  }
+  await setShortThumbnailUrl(input.short.id, input.publicUrl);
+  await syncShortStoredObjectVisibility({
+    videoUrl: input.short.videoUrl,
+    thumbnailUrl: input.publicUrl,
+    published:
+      Boolean(input.short.publishedAt) && input.short.moderationStatus === "published",
+    visibility: input.short.visibility,
+  });
 }
 
 export async function POST(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const shortId = searchParams.get("shortId")?.trim() ?? "";
-    const slot = searchParams.get("slot") === "thumbnail" ? "thumbnail" : "video";
-
     const auth = await authorizeUpload(request, shortId);
     if ("error" in auth) return auth.error;
+    if (searchParams.get("slot") !== "thumbnail") {
+      return NextResponse.json(
+        {
+          error:
+            "Shorts now use an external video URL. Video file uploads are no longer accepted.",
+        },
+        { status: 400 }
+      );
+    }
     const uploadLimit = await rateLimitUploadRequest(auth.clerkId);
     if (!uploadLimit.allowed) {
       return NextResponse.json({ error: "Too many uploads." }, { status: 429 });
@@ -200,10 +204,18 @@ export async function POST(request: NextRequest) {
             objectKey,
             churchId: storagePathPrefixForShort(short),
             shortId: short.id,
-            slot,
+            slot: "thumbnail",
           })
         ) {
           return NextResponse.json({ error: "Invalid upload path." }, { status: 400 });
+        }
+
+        const prefix = await readObjectPrefix(objectKey, 16);
+        if (!looksLikeThumbnail(prefix)) {
+          return NextResponse.json(
+            { error: "Cover image must be JPG, PNG, or WebP." },
+            { status: 400 }
+          );
         }
 
         const publicUrl = getPublicStorageUrl(objectKey);
@@ -215,11 +227,11 @@ export async function POST(request: NextRequest) {
             filename: body.fileName || objectKey,
             mimeType: body.contentType || "application/octet-stream",
             extension: objectKey.split(".").pop() || "bin",
-            purpose: slot === "video" ? "video" : "image",
-            visibility: "public_read",
+            purpose: "image",
+            visibility: "private",
           });
         }
-        await finalizeSlot({ short, slot, publicUrl });
+        await finalizeThumbnail({ short, publicUrl });
 
         return NextResponse.json({
           success: true,
@@ -231,7 +243,7 @@ export async function POST(request: NextRequest) {
       const mimeType = body?.contentType?.trim() ?? "";
       const fileName = body?.fileName?.trim() ?? "upload";
       const size = typeof body?.size === "number" ? body.size : 0;
-      const validated = validateSlotFile({ slot, mimeType, fileName, size });
+      const validated = validateThumbnailFile({ mimeType, fileName, size });
       if ("error" in validated && validated.error) {
         return NextResponse.json({ error: validated.error }, { status: 400 });
       }
@@ -239,7 +251,7 @@ export async function POST(request: NextRequest) {
       const signed = await createShortSignedUpload({
         churchId: storagePathPrefixForShort(short),
         shortId: short.id,
-        slot,
+        slot: "thumbnail",
         ext: validated.ext!,
         contentType: mimeType || "application/octet-stream",
       });
@@ -263,7 +275,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "Upload payload was too large or incomplete. Try a smaller video (under 50 MB) and retry.",
+              "Upload payload was too large or incomplete. Try a smaller image and retry.",
           },
           { status: 413 }
         );
@@ -276,8 +288,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
 
-    const validated = validateSlotFile({
-      slot,
+    const validated = validateThumbnailFile({
       mimeType: file.type,
       fileName: file.name,
       size: file.size,
@@ -287,10 +298,17 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (!looksLikeThumbnail(buffer)) {
+      return NextResponse.json(
+        { error: "Cover image must be JPG, PNG, or WebP." },
+        { status: 400 }
+      );
+    }
+
     const uploaded = await uploadShortObject({
       churchId: storagePathPrefixForShort(short),
       shortId: short.id,
-      slot,
+      slot: "thumbnail",
       ext: validated.ext!,
       body: buffer,
       contentType: file.type || "application/octet-stream",
@@ -299,9 +317,8 @@ export async function POST(request: NextRequest) {
       filename: file.name,
     });
 
-    await finalizeSlot({
+    await finalizeThumbnail({
       short,
-      slot,
       publicUrl: uploaded.publicUrl,
     });
 

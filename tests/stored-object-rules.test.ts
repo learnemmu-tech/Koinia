@@ -5,6 +5,9 @@ import {
   completionMayWrite,
   deletionMayStart,
   extensionForMime,
+  imageExtensionMatches,
+  looksLikePdf,
+  parseShortObjectKey,
   publicFileAllowed,
   sniffObjectSignature,
 } from "../src/lib/storage/stored-object-rules.ts";
@@ -23,8 +26,8 @@ test("deletion starts from pending, ready, or failed", () => {
   assert.equal(deletionMayStart("deleting"), false);
 });
 
-test("public delivery allows legacy files and published public objects only", () => {
-  assert.equal(publicFileAllowed(null), true);
+test("public delivery fails closed without metadata and allows published public objects only", () => {
+  assert.equal(publicFileAllowed(null), false);
   assert.equal(
     publicFileAllowed({ status: "ready", visibility: "public_read", published: true }),
     true
@@ -49,4 +52,24 @@ test("sniffed image signature matches the allowed mime", () => {
   assert.equal(sniffed?.purpose, "image");
   assert.equal(extensionForMime("image", "image/png"), "png");
   assert.equal(extensionForMime("image", "image/svg+xml"), null);
+});
+
+test("short object keys are recognized without granting access by themselves", () => {
+  assert.deepEqual(parseShortObjectKey("shorts/church-1/short-1/video.mp4"), {
+    shortId: "short-1",
+    slot: "video",
+  });
+  assert.deepEqual(
+    parseShortObjectKey("shorts/short-1/cover/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.jpg"),
+    { shortId: "short-1", slot: "thumbnail" }
+  );
+  assert.equal(parseShortObjectKey("songs/song-1/cover.jpg"), null);
+});
+
+test("book uploads require matching signatures and extensions", () => {
+  assert.equal(looksLikePdf(Buffer.from("%PDF-1.7")), true);
+  assert.equal(looksLikePdf(Buffer.from("not-a-pdf")), false);
+  assert.equal(imageExtensionMatches("cover.jpg", "jpg"), true);
+  assert.equal(imageExtensionMatches("cover.jpeg", "jpg"), true);
+  assert.equal(imageExtensionMatches("cover.png", "jpg"), false);
 });

@@ -29,14 +29,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { MAX_SHORT_SOURCE_THUMBNAIL_BYTES } from "@/types/video-short";
-import { compressShortCoverIfNeeded } from "@/lib/compress-short-image";
-import {
-  deleteShort,
-  reportShort,
-  updateShortCover,
-  uploadShortFile,
-} from "@/lib/shorts-client";
+import { deleteShort, reportShort } from "@/lib/shorts-client";
+import { EditShortDialog } from "@/components/shorts/edit-short-dialog";
 
 type ShortActionRailProps = {
   short: VideoShort;
@@ -125,15 +119,14 @@ export function ShortActionRail({
   canManage,
   getToken,
   onDeleted,
-  onCoverUpdated,
   variant = "default",
 }: ShortActionRailProps) {
   const tc = useTranslations("common");
   const te = useTranslations("errors");
   const overlay = variant === "overlay";
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [editOpen, setEditOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const coverInputRef = React.useRef<HTMLInputElement>(null);
 
   async function handleShare() {
     const url = `${window.location.origin}/shorts?short=${short.id}`;
@@ -164,63 +157,6 @@ export function ShortActionRail({
       toast.success("Report submitted. Thank you.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Report failed.");
-    }
-  }
-
-  async function handleReplaceCover(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (coverInputRef.current) coverInputRef.current.value = "";
-    if (!file) return;
-
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      toast.error("Cover image must be JPG, PNG, or WebP.");
-      return;
-    }
-    if (file.size > MAX_SHORT_SOURCE_THUMBNAIL_BYTES) {
-      toast.error("Cover image must be 20 MB or smaller.");
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const processed = await compressShortCoverIfNeeded(file);
-      const token = await getToken(true);
-      if (!token) {
-        toast.error("Sign in to update the cover image.");
-        return;
-      }
-      const url = await uploadShortFile(short.id, "thumbnail", processed, token);
-      onCoverUpdated?.(url);
-      toast.success("Cover image updated.");
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? `Cover image upload failed: ${error.message}`
-          : "Cover image upload failed. Please try again."
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRemoveCover() {
-    const token = await getToken();
-    if (!token) {
-      toast.error("Sign in to update the cover image.");
-      return;
-    }
-
-    setBusy(true);
-    try {
-      await updateShortCover(short.id, null, token);
-      onCoverUpdated?.(null);
-      toast.success("Cover image removed.");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not remove cover image."
-      );
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -298,21 +234,10 @@ export function ShortActionRail({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   disabled={busy}
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    coverInputRef.current?.click();
-                  }}
+                  onClick={() => setEditOpen(true)}
                 >
-                  Change cover image
+                  Edit video URL
                 </DropdownMenuItem>
-                {short.thumbnailUrl ?
-                  <DropdownMenuItem
-                    disabled={busy}
-                    onClick={() => void handleRemoveCover()}
-                  >
-                    Remove cover image
-                  </DropdownMenuItem>
-                : null}
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
                   disabled={busy}
@@ -326,12 +251,12 @@ export function ShortActionRail({
         </DropdownMenu>
       </div>
 
-      <input
-        ref={coverInputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="sr-only"
-        onChange={(event) => void handleReplaceCover(event)}
+      <EditShortDialog
+        short={short}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        getToken={getToken}
+        onSaved={onDeleted}
       />
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>

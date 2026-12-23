@@ -12,6 +12,12 @@ import {
   videoShorts,
 } from "@/db/schema";
 import { deleteStoredMediaUrls } from "@/lib/storage/object-storage";
+import { fetchShortProviderThumbnail } from "@/lib/media/short-provider-thumbnail";
+import {
+  isLegacyUploadedShortUrl,
+  parseExternalVideoUrl,
+} from "@/lib/media-url-validation";
+import { syncShortStoredObjectVisibility } from "@/lib/storage/stored-objects";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-role";
 import type { ContentQueryInput } from "@/lib/content/content-scope";
 import { contentScopeWhere, resolveContentQuery } from "@/lib/content/content-scope";
@@ -429,6 +435,24 @@ export async function createShortDraft(input: {
   return inserted;
 }
 
+function resolveShortVideoUrl(input: {
+  nextUrl: string;
+  currentUrl?: string | null;
+}): string {
+  const nextUrl = input.nextUrl.trim();
+  if (isLegacyUploadedShortUrl(nextUrl)) {
+    if (input.currentUrl && nextUrl === input.currentUrl) return nextUrl;
+    throw new Error("Shorts must use an external video URL.");
+  }
+  const parsed = parseExternalVideoUrl(nextUrl, "short");
+  if (!parsed) {
+    throw new Error(
+      "Enter a YouTube Short, Instagram Reel, Facebook Reel, or another supported vertical video URL."
+    );
+  }
+  return parsed.canonicalUrl;
+}
+
 export async function publishShort(input: {
   shortId: string;
   clerkId: string;
@@ -439,6 +463,7 @@ export async function publishShort(input: {
   caption?: string;
   category?: ShortCategory;
   visibility?: ShortVisibility;
+  publish?: boolean;
 }) {
   const short = await getShortById(input.shortId);
   if (!short) throw new Error("Short not found.");
@@ -459,8 +484,23 @@ export async function publishShort(input: {
 
   await assertShortOrganizationWritable(short);
 
+  const videoUrl = resolveShortVideoUrl({
+    nextUrl: input.videoUrl,
+    currentUrl: short.videoUrl,
+  });
+  const keepsUploadedVideo =
+    isLegacyUploadedShortUrl(videoUrl) && videoUrl === short.videoUrl;
+  const providerThumbnail = keepsUploadedVideo
+    ? null
+    : await fetchShortProviderThumbnail(videoUrl);
+  const thumbnailUrl =
+    keepsUploadedVideo ? short.thumbnailUrl
+    : videoUrl === short.videoUrl && short.thumbnailUrl ? short.thumbnailUrl
+    : providerThumbnail;
+
   const now = new Date();
-  const publishDirectly = isAdmin;
+  const saveAsDraft = input.publish === false;
+  const publishDirectly = isAdmin && !saveAsDraft;
   const isFirstPublish =
     publishDirectly &&
     (!short.publishedAt || short.moderationStatus !== "published");
@@ -468,18 +508,28 @@ export async function publishShort(input: {
   const [updated] = await db
     .update(videoShorts)
     .set({
-      videoUrl: input.videoUrl,
-      thumbnailUrl: input.thumbnailUrl ?? short.thumbnailUrl,
+      videoUrl,
+      thumbnailUrl,
       duration: input.duration ?? short.duration,
       caption: input.caption?.trim() ?? short.caption,
       category: input.category ?? short.category,
       visibility: input.visibility ?? short.visibility,
-      publishedAt: publishDirectly ? (short.publishedAt ?? now) : null,
-      moderationStatus: publishDirectly ? "published" : "pending_review",
+      publishedAt: saveAsDraft ? null : publishDirectly ? (short.publishedAt ?? now) : null,
+      moderationStatus:
+        saveAsDraft ? "draft"
+        : publishDirectly ? "published"
+        : "pending_review",
       updatedAt: now,
     })
     .where(eq(videoShorts.id, short.id))
     .returning();
+
+  await syncShortStoredObjectVisibility({
+    videoUrl: updated!.videoUrl,
+    thumbnailUrl: updated!.thumbnailUrl,
+    published: Boolean(updated!.publishedAt) && updated!.moderationStatus === "published",
+    visibility: updated!.visibility,
+  });
 
   return {
     ...updated!,
@@ -593,6 +643,13 @@ export async function moderateShort(input: {
     .where(eq(videoShorts.id, short.id))
     .returning();
 
+  await syncShortStoredObjectVisibility({
+    videoUrl: updated!.videoUrl,
+    thumbnailUrl: updated!.thumbnailUrl,
+    published: Boolean(updated!.publishedAt) && updated!.moderationStatus === "published",
+    visibility: updated!.visibility,
+  });
+
   return updated!;
 }
 
@@ -629,6 +686,13 @@ export async function updateShortMetadata(input: {
     .where(eq(videoShorts.id, short.id))
     .returning();
 
+  await syncShortStoredObjectVisibility({
+    videoUrl: updated!.videoUrl,
+    thumbnailUrl: updated!.thumbnailUrl,
+    published: Boolean(updated!.publishedAt) && updated!.moderationStatus === "published",
+    visibility: updated!.visibility,
+  });
+
   return updated!;
 }
 
@@ -652,23 +716,8 @@ export async function updateShortThumbnailUrl(input: {
 
   await assertShortOrganizationWritable(short);
 
-  const previousUrl = short.thumbnailUrl;
-  const nextUrl = input.thumbnailUrl?.trim() || null;
-
-  if (previousUrl && previousUrl !== nextUrl && !nextUrl) {
-    await deleteStoredMediaUrls(previousUrl);
-  }
-
-  const [updated] = await db
-    .update(videoShorts)
-    .set({
-      thumbnailUrl: nextUrl,
-      updatedAt: new Date(),
-    })
-    .where(eq(videoShorts.id, short.id))
-    .returning();
-
-  return updated!;
+  void input.thumbnailUrl;
+  throw new Error("Shorts use the video provider thumbnail.");
 }
 
 export async function setShortThumbnailUrl(

@@ -137,10 +137,31 @@ export function deletionMayStart(status: string): boolean {
   return status === "pending" || status === "ready" || status === "failed";
 }
 
-/** Legacy objects have no row and stay readable. Tracked objects are public only when ready and published. */
+/** Missing access metadata fails closed. Tracked objects are public only when ready and published. */
 export function publicFileAllowed(
   row: { status: string; visibility: string; published: boolean } | null
 ): boolean {
-  if (!row) return true;
+  if (!row) return false;
   return row.status === "ready" && row.visibility === "public_read" && row.published === true;
+}
+
+export function parseShortObjectKey(
+  objectKey: string
+): { shortId: string; slot: "video" | "thumbnail" } | null {
+  const key = objectKey.trim();
+  const video = /^shorts\/[a-zA-Z0-9_-]+\/([a-zA-Z0-9_-]+)\/video\.[a-z0-9]{1,8}$/.exec(key);
+  if (video?.[1]) return { shortId: video[1], slot: "video" };
+  const cover = /^shorts\/([a-zA-Z0-9_-]+)\/cover\/[a-zA-Z0-9-]+\.[a-z0-9]{1,8}$/.exec(key);
+  if (cover?.[1]) return { shortId: cover[1], slot: "thumbnail" };
+  return null;
+}
+
+export function looksLikePdf(buffer: Buffer): boolean {
+  return buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+}
+
+export function imageExtensionMatches(filename: string, sniffedExtension: string): boolean {
+  const ext = filename.split(".").pop()?.toLowerCase() ?? "";
+  if (sniffedExtension === "jpg") return ext === "jpg" || ext === "jpeg";
+  return ext === sniffedExtension;
 }

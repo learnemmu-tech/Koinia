@@ -37,28 +37,18 @@ export async function GET(request: Request) {
     }
 
     let organizationId = organizationIdParam;
-
-    if (!organizationId) {
-      organizationId = appUser.organizationId ?? "";
-      if (!organizationId) {
-        const orgs = await getOrganizationsForUser(decoded.uid);
-        organizationId = orgs[0]?.id;
-      }
-    }
-
-    if (!organizationId && churchIdParam) {
-      const scope = await resolveTenantScopeForChurch(churchIdParam);
-      organizationId = scope.organizationId || churchIdParam;
-    }
-
-    if (!organizationId) {
-      return NextResponse.json({ error: "Organization not found" }, { status: 404 });
-    }
-
     const isSuperAdmin = isPlatformSuperAdmin(appUser.platformRole);
 
-    if (!isSuperAdmin) {
-      if (churchIdParam) {
+    if (churchIdParam) {
+      const scope = await resolveTenantScopeForChurch(churchIdParam);
+      if (!scope.organizationId) {
+        return NextResponse.json({ error: "Organization not found" }, { status: 404 });
+      }
+      if (organizationIdParam && organizationIdParam !== scope.organizationId) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      organizationId = scope.organizationId;
+      if (!isSuperAdmin) {
         const canAccess = await userCanAccessChurchContent(
           decoded.uid,
           decoded.email,
@@ -67,7 +57,21 @@ export async function GET(request: Request) {
         if (!canAccess) {
           return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
-      } else {
+      }
+    } else {
+      if (!organizationId) {
+        organizationId = appUser.organizationId ?? "";
+        if (!organizationId) {
+          const orgs = await getOrganizationsForUser(decoded.uid);
+          organizationId = orgs[0]?.id;
+        }
+      }
+
+      if (!organizationId) {
+        return NextResponse.json({ error: "Organization not found" }, { status: 404 });
+      }
+
+      if (!isSuperAdmin) {
         const [orgRow, churchRows] = await Promise.all([
           getOrgMembershipRow(appUser.id, organizationId),
           listChurchMembershipsForUser(appUser.id),

@@ -126,7 +126,12 @@ export async function POST(request: Request) {
     if (raw === "Forbidden") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    if (raw.toLowerCase().includes("youtube") || raw.toLowerCase().includes("title")) {
+    if (
+      raw.toLowerCase().includes("youtube") ||
+      raw.toLowerCase().includes("url") ||
+      raw.toLowerCase().includes("thumbnail") ||
+      raw.toLowerCase().includes("title")
+    ) {
       return NextResponse.json({ error: raw }, { status: 400 });
     }
     console.error("[api/videos]", error);

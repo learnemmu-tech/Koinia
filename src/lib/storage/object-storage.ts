@@ -86,7 +86,7 @@ export async function uploadShortObject(input: {
       extension: input.ext,
       sizeBytes: input.body.byteLength,
       purpose: input.slot === "video" ? "video" : "image",
-      visibility: "public_read",
+      visibility: "private",
     });
   }
   return { objectKey, publicUrl: mediaFilePath(objectKey) };

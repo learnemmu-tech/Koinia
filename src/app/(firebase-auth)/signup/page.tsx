@@ -1,15 +1,11 @@
-import type { Metadata } from "next";
-
 import { AuthRedirect } from "@/components/auth/auth-redirect";
 import { CREATE_WORKSPACE_PATH } from "@/lib/auth/auth-paths";
 import { sanitizeCallbackUrl } from "@/lib/callback-url";
+import { buildNoIndexMetadata } from "@/lib/seo";
 
 import { FirebaseSignUpForm } from "./_components/firebase-signup-form";
 
-export const metadata: Metadata = {
-  title: "Sign Up",
-  description: "Create a new account",
-};
+export const metadata = buildNoIndexMetadata("Sign Up", "Create a FaithSouls account.");
 
 type SignUpPageProps = {
   searchParams: Promise<{ callbackUrl?: string }>;

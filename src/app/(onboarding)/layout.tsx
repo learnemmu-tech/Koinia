@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import { currentUser } from "@clerk/nextjs/server";
 
 import { OnboardingFrame } from "@/components/onboarding/onboarding-frame";
 import { upsertAppUserFromClerk } from "@/lib/postgres/upsert-app-user";
+import { buildNoIndexMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildNoIndexMetadata(
+  "Onboarding",
+  "Set up your FaithSouls church workspace."
+);
 
 export default async function OnboardingLayout({
   children,

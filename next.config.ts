@@ -79,6 +79,10 @@ const config: NextConfig = {
         protocol: "https",
         hostname: "i.ytimg.com",
       },
+      {
+        protocol: "https",
+        hostname: "i.vimeocdn.com",
+      },
     ],
     // Optimize on Vercel production and Docker. Keep originals in local `next dev`
     // so admin-managed media is not double-compressed during development.
@@ -161,7 +165,7 @@ const config: NextConfig = {
               "font-src 'self' data: https://fonts.gstatic.com",
               "media-src 'self' blob: https:",
               "connect-src 'self' https: wss:",
-              "frame-src 'self' https://*.clerk.com https://*.clerk.accounts.dev https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://api.razorpay.com https://checkout.razorpay.com https://js.stripe.com https://hooks.stripe.com",
+              "frame-src 'self' https://*.clerk.com https://*.clerk.accounts.dev https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.instagram.com https://www.facebook.com https://api.razorpay.com https://checkout.razorpay.com https://js.stripe.com https://hooks.stripe.com",
             ].join("; "),
           },
           ...(isProd
@@ -238,8 +242,8 @@ const config: NextConfig = {
         destination: "/c/:slug/ministries",
         permanent: false,
       },
-      { source: "/terms", destination: "/legal/terms", permanent: false },
-      { source: "/privacy", destination: "/legal/privacy", permanent: false },
+      { source: "/terms", destination: "/legal/terms", permanent: true },
+      { source: "/privacy", destination: "/legal/privacy", permanent: true },
     ];
   },
 };

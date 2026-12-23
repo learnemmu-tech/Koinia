@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { storedObjects } from "@/db/schema";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
+import { rateLimitUploadRequest } from "@/lib/rate-limit";
 import { userCanManageChurch } from "@/lib/postgres/session";
 import { isPostgresUuid } from "@/lib/postgres/uuid";
 import { StoredObjectError, completeStoredObjectUpload } from "@/lib/storage/stored-objects";
@@ -19,6 +20,13 @@ export async function POST(
   try {
     const decoded = await verifyBearerToken(request);
     if (!decoded) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const rate = await rateLimitUploadRequest(decoded.uid);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Too many uploads. Please try again later." },
+        { status: 429 }
+      );
+    }
     const { objectId } = await context.params;
     if (!isPostgresUuid(objectId)) {
       return NextResponse.json({ error: "Not found." }, { status: 404 });

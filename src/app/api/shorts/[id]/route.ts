@@ -9,7 +9,6 @@ import {
   moderateShort,
   publishShort,
   updateShortMetadata,
-  updateShortThumbnailUrl,
 } from "@/lib/postgres/shorts";
 import { isSubscriptionLimitError } from "@/lib/subscription/subscription-server";
 import {
@@ -110,6 +109,7 @@ export async function PATCH(request: Request, context: RouteContext) {
           body.visibility === "public" || body.visibility === "church"
             ? (body.visibility as ShortVisibility)
             : undefined,
+        publish: body.publish === false ? false : true,
       });
       if (updated.submittedForReview && updated.churchId && updated.organizationId) {
         try {
@@ -139,18 +139,11 @@ export async function PATCH(request: Request, context: RouteContext) {
       });
     }
 
-    if ("thumbnailUrl" in body) {
-      const updated = await updateShortThumbnailUrl({
-        shortId: id,
-        clerkId: verified.uid,
-        email: verified.email,
-        thumbnailUrl:
-          typeof body.thumbnailUrl === "string" ? body.thumbnailUrl.trim() : null,
-      });
-      return NextResponse.json({
-        id: updated.id,
-        thumbnailUrl: updated.thumbnailUrl,
-      });
+    if ("thumbnailUrl" in body && typeof body.videoUrl !== "string") {
+      return NextResponse.json(
+        { error: "Shorts use the video provider thumbnail." },
+        { status: 400 }
+      );
     }
 
     const updated = await updateShortMetadata({
@@ -176,6 +169,13 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     if (raw === "Short not found") {
       return NextResponse.json({ error: "Short not found." }, { status: 404 });
+    }
+    if (
+      raw.toLowerCase().includes("url") ||
+      raw.toLowerCase().includes("thumbnail") ||
+      raw.toLowerCase().includes("short")
+    ) {
+      return NextResponse.json({ error: raw }, { status: 400 });
     }
     return NextResponse.json({ error: "Update failed." }, { status: 500 });
   }

@@ -8,7 +8,11 @@ import {
   deleteStoredMediaUrls,
   uploadPublicObject,
 } from "@/lib/storage/object-storage";
-import { validateImageFile } from "@/lib/upload-limits";
+import {
+  imageExtensionMatches,
+  sniffObjectSignature,
+} from "@/lib/storage/stored-object-rules";
+import { MAX_IMAGE_SIZE_BYTES, validateImageFile } from "@/lib/upload-limits";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -41,14 +45,32 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   try {
-    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (buffer.length < 1 || buffer.length > MAX_IMAGE_SIZE_BYTES) {
+      return NextResponse.json(
+        { error: "Cover image must be 2 MB or smaller" },
+        { status: 400 }
+      );
+    }
+    const sniffed = sniffObjectSignature(buffer);
+    if (!sniffed || sniffed.purpose !== "image") {
+      return NextResponse.json(
+        { error: "Cover must be a valid JPEG, PNG, WebP, GIF, or AVIF image" },
+        { status: 400 }
+      );
+    }
+    if (!imageExtensionMatches(file.name, sniffed.extension)) {
+      return NextResponse.json(
+        { error: "Cover file extension does not match the image content." },
+        { status: 400 }
+      );
+    }
     const uploaded = await uploadPublicObject({
       kind: "book",
       entityId: book.id,
-      ext,
+      ext: sniffed.extension,
       body: buffer,
-      contentType: file.type || "image/jpeg",
+      contentType: sniffed.mimeType,
       filename: file.name,
       churchId: book.churchId,
       clerkId: authUser.uid,

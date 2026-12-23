@@ -4,6 +4,7 @@ export const CHURCH_VIDEO_PROVIDERS = [
   "youtube",
   "vimeo",
   "instagram",
+  "facebook",
 ] as const;
 
 export type ChurchVideoProvider = (typeof CHURCH_VIDEO_PROVIDERS)[number];

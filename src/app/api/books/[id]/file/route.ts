@@ -21,6 +21,7 @@ import {
   deleteProtectedBookObject,
   putProtectedBookObject,
 } from "@/lib/storage/protected-book-storage";
+import { looksLikePdf } from "@/lib/storage/stored-object-rules";
 
 const MAX_PDF_BYTES = 50 * 1024 * 1024;
 
@@ -104,9 +105,7 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "PDF file is required." }, { status: 400 });
   }
 
-  const isPdf =
-    file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-  if (!isPdf) {
+  if (!file.name.toLowerCase().endsWith(".pdf")) {
     return NextResponse.json({ error: "Digital books must be PDF files." }, { status: 400 });
   }
   if (file.size > MAX_PDF_BYTES) {
@@ -116,6 +115,12 @@ export async function POST(request: Request, context: RouteContext) {
   const previousKey = await getBookFileObjectKey(book.id);
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (buffer.length < 1 || buffer.length > MAX_PDF_BYTES || !looksLikePdf(buffer)) {
+      return NextResponse.json(
+        { error: "Digital books must be valid PDF files." },
+        { status: 400 }
+      );
+    }
     const uploaded = await putProtectedBookObject({
       organizationId: book.organizationId,
       bookId: book.id,
@@ -128,20 +133,19 @@ export async function POST(request: Request, context: RouteContext) {
       bookId: book.id,
       fileObjectKey: uploaded.objectKey,
       fileName: file.name,
-      fileSize: file.size,
+      fileSize: buffer.length,
       mimeType: "application/pdf",
     });
     await deleteProtectedBookObject(previousKey);
+    return NextResponse.json({
+      fileName: file.name,
+      fileSize: buffer.length,
+      mimeType: "application/pdf",
+    });
   } catch (error) {
     if (isSubscriptionLimitError(error)) {
       return NextResponse.json({ error: error.message }, { status: 403 });
     }
     throw error;
   }
-
-  return NextResponse.json({
-    fileName: file.name,
-    fileSize: file.size,
-    mimeType: "application/pdf",
-  });
 }

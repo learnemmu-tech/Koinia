@@ -24,7 +24,7 @@ export function ChurchBrand() {
       <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-card">
         <ImageWithFallback
           src={siteConfig.icon}
-          fallback="/images/logo.png"
+          fallback={siteConfig.icon}
           alt=""
           aria-hidden
           width={32}

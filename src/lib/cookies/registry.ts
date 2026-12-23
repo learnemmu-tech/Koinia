@@ -49,7 +49,7 @@ export const COOKIE_INVENTORY: CookieInventoryItem[] = [
     purpose: "Stores the language the visitor selected.",
     category: "preferences",
     duration: "1 year",
-    consentRequired: false,
+    consentRequired: true,
   },
   {
     name: "sidebar_state",

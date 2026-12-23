@@ -6,6 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { PanelLeft } from "lucide-react"
 
 import { useIsMobile } from "@/hooks/use-mobile"
+import { COOKIE_CONSENT_CHANGE_EVENT, preferencesAllowed } from "@/lib/cookies/client-consent"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -93,7 +94,13 @@ const SidebarProvider = React.forwardRef<
     )
 
     React.useEffect(() => {
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${open}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      function persistSidebarPreference() {
+        if (!preferencesAllowed()) return
+        document.cookie = `${SIDEBAR_COOKIE_NAME}=${open}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      }
+      persistSidebarPreference()
+      window.addEventListener(COOKIE_CONSENT_CHANGE_EVENT, persistSidebarPreference)
+      return () => window.removeEventListener(COOKIE_CONSENT_CHANGE_EVENT, persistSidebarPreference)
     }, [open])
 
     // Helper to toggle the sidebar.

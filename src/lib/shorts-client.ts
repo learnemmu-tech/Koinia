@@ -103,7 +103,7 @@ function putFileToSignedUrl(
 
 async function uploadShortFileViaProxy(
   shortId: string,
-  slot: "video" | "thumbnail",
+  slot: "thumbnail",
   file: File,
   token: string,
   onProgress?: (percent: number) => void
@@ -128,7 +128,7 @@ async function uploadShortFileViaProxy(
 
 export async function uploadShortFile(
   shortId: string,
-  slot: "video" | "thumbnail",
+  slot: "thumbnail",
   file: File,
   token: string,
   onProgress?: (percent: number) => void
@@ -196,6 +196,7 @@ export async function publishShort(
     caption: string;
     category: ShortCategory;
     visibility: ShortVisibility;
+    publish?: boolean;
   },
   token: string
 ) {

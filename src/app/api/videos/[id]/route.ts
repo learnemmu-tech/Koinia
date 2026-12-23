@@ -81,7 +81,12 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (raw === "Video not found") {
       return NextResponse.json({ error: "Video not found." }, { status: 404 });
     }
-    if (raw.toLowerCase().includes("youtube") || raw.toLowerCase().includes("title")) {
+    if (
+      raw.toLowerCase().includes("youtube") ||
+      raw.toLowerCase().includes("url") ||
+      raw.toLowerCase().includes("thumbnail") ||
+      raw.toLowerCase().includes("title")
+    ) {
       return NextResponse.json({ error: raw }, { status: 400 });
     }
     console.error("[api/videos PATCH]", error);

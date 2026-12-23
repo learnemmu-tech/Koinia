@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import { Suspense } from "react";
 
@@ -9,6 +10,12 @@ import { cn } from "@/lib/utils";
 import { AuthBrandPanel } from "./_components/auth-brand-panel";
 import { AuthLightShell } from "./_components/auth-light-shell";
 import { AuthPlatformBrand } from "./_components/auth-platform-brand";
+import { buildNoIndexMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildNoIndexMetadata(
+  "Account",
+  "Sign in or create a FaithSouls account."
+);
 
 type FirebaseAuthLayoutProps = {
   children: React.ReactNode;

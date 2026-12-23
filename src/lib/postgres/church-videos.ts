@@ -7,7 +7,10 @@ import { churchVideos } from "@/db/schema";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-role";
 import type { ContentQueryInput } from "@/lib/content/content-scope";
 import { contentScopeWhere, resolveContentQuery } from "@/lib/content/content-scope";
-import { parseChurchVideoUrl } from "@/lib/media-url-validation";
+import {
+  isAllowedThumbnailUrl,
+  parseChurchVideoUrl,
+} from "@/lib/media-url-validation";
 import { getAppUserByClerkId } from "@/lib/postgres/app-user";
 import { userCanManageChurch } from "@/lib/postgres/session";
 import { getChurchById } from "@/lib/postgres/tenants";
@@ -175,7 +178,7 @@ export async function createChurchVideo(input: {
   const parsed = parseChurchVideoUrl(input.externalUrl);
   if (!parsed) {
     throw new Error(
-      "Enter a YouTube, Vimeo, or Instagram video URL."
+      "Enter a supported YouTube, Vimeo, Instagram, or Facebook video URL."
     );
   }
 
@@ -188,6 +191,9 @@ export async function createChurchVideo(input: {
   const published = Boolean(input.published);
   const thumbnailUrl =
     input.thumbnailUrl?.trim() || parsed.thumbnailUrl || null;
+  if (!isAllowedThumbnailUrl(thumbnailUrl)) {
+    throw new Error("Thumbnail must be an uploaded image or a supported provider thumbnail.");
+  }
 
   if (contentScope === "platform_public") {
     if (!isPlatformSuperAdmin(appUser.platformRole)) {
@@ -282,7 +288,9 @@ export async function updateChurchVideo(input: {
   if (typeof input.externalUrl === "string") {
     const parsed = parseChurchVideoUrl(input.externalUrl);
     if (!parsed) {
-      throw new Error("Enter a YouTube, Vimeo, or Instagram video URL.");
+      throw new Error(
+        "Enter a supported YouTube, Vimeo, Instagram, or Facebook video URL."
+      );
     }
     externalUrl = parsed.canonicalUrl;
     provider = parsed.provider;
@@ -293,6 +301,9 @@ export async function updateChurchVideo(input: {
 
   if (input.thumbnailUrl !== undefined) {
     thumbnailUrl = input.thumbnailUrl?.trim() || null;
+    if (thumbnailUrl !== row.thumbnailUrl && !isAllowedThumbnailUrl(thumbnailUrl)) {
+      throw new Error("Thumbnail must be an uploaded image or a supported provider thumbnail.");
+    }
   }
 
   const nextPublished =

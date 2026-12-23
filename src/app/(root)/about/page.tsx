@@ -151,7 +151,7 @@ export default function AboutPage() {
         <div className="relative z-10 flex max-w-3xl flex-col items-center gap-5">
           <ImageWithFallback
             src={siteConfig.image}
-            fallback="/images/logo.png"
+            fallback={siteConfig.image}
             alt={siteConfig.name}
             width={280}
             height={84}

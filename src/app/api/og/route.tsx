@@ -56,9 +56,11 @@ export async function GET(request: Request) {
   const site = new URL(siteConfig.url);
   const requestedImage = searchParams.get("image")?.trim() ?? "";
   const allowedHosts = [site.hostname];
+  // Cover images are an intentional OG input. Fetching is limited to this
+  // site host after evaluateRemoteFetchUrl, HTTPS-only, with redirects blocked.
   const isSquaredImage = searchParams.get("square") === "true";
   // No approved FaithSouls social image is configured. Do not fall back to the
-  // Shepherd feature icon or to legacy FaithConnect Hub artwork.
+  // Shepherd feature icon or to legacy product artwork.
   let image: ArrayBuffer | null = null;
   if (requestedImage) {
     try {

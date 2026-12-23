@@ -2,7 +2,8 @@ import "server-only";
 
 import { and, eq } from "drizzle-orm";
 
-import { db } from "@/db";
+import { db, getPool } from "@/db";
+import { createHash } from "crypto";
 import {
   subscriptionCheckoutAttempts,
   subscriptions,
@@ -11,7 +12,6 @@ import {
 import { sql } from "drizzle-orm";
 import type { PlanId } from "@/types/subscription";
 import type { RazorpaySubscriptionResponse } from "@/lib/payments/razorpay-subscriptions";
-import { webhookDeliveryAction } from "@/lib/security/webhook-delivery";
 import {
   cancelRazorpaySubscription,
   fetchRazorpayPlan,
@@ -910,45 +910,66 @@ export async function reconcileOrganizationBilling(organizationId: string) {
   }
 }
 
-export async function claimRazorpayWebhookEvent({
-  eventId,
-  eventType,
-  subscriptionId,
-}: {
-  eventId: string;
-  eventType: string;
-  subscriptionId?: string;
-}): Promise<"process" | "already_processed"> {
-  const inserted = await db
-    .insert(subscriptionWebhookEvents)
-    .values({
-      provider: "razorpay",
-      eventId,
-      eventType,
-      subscriptionId,
-    })
-    .onConflictDoNothing({
-      target: [
-        subscriptionWebhookEvents.provider,
-        subscriptionWebhookEvents.eventId,
-      ],
-    })
-    .returning({ id: subscriptionWebhookEvents.id });
+function webhookAdvisoryLockKeys(eventId: string): [number, number] {
+  const digest = createHash("sha256").update(`razorpay:${eventId}`).digest();
+  return [digest.readInt32BE(0), digest.readInt32BE(4)];
+}
 
-  if (inserted.length > 0) return webhookDeliveryAction(true, null);
+/**
+ * Serializes one Razorpay event with a session advisory lock and the unique
+ * (provider, event_id) row. Concurrent duplicates wait, then see processedAt.
+ * A failed handler leaves processedAt null so Razorpay can retry.
+ */
+export async function processClaimedRazorpayWebhookEvent(
+  input: {
+    eventId: string;
+    eventType: string;
+    subscriptionId?: string;
+  },
+  work: () => Promise<void>
+): Promise<"processed" | "already_processed"> {
+  const client = await getPool().connect();
+  const [lockA, lockB] = webhookAdvisoryLockKeys(input.eventId);
+  try {
+    await client.query("SELECT pg_advisory_lock($1, $2)", [lockA, lockB]);
 
-  const [existing] = await db
-    .select({ processedAt: subscriptionWebhookEvents.processedAt })
-    .from(subscriptionWebhookEvents)
-    .where(
-      and(
-        eq(subscriptionWebhookEvents.provider, "razorpay"),
-        eq(subscriptionWebhookEvents.eventId, eventId)
-      )
-    )
-    .limit(1);
+    await client.query(
+      `INSERT INTO subscription_webhook_events (provider, event_id, event_type, subscription_id)
+       VALUES ('razorpay', $1, $2, $3)
+       ON CONFLICT (provider, event_id) DO NOTHING`,
+      [input.eventId, input.eventType, input.subscriptionId ?? null]
+    );
 
-  return webhookDeliveryAction(false, existing?.processedAt ?? null);
+    const existing = await client.query<{ id: string; processed_at: Date | null }>(
+      `SELECT id, processed_at
+       FROM subscription_webhook_events
+       WHERE provider = 'razorpay' AND event_id = $1
+       LIMIT 1`,
+      [input.eventId]
+    );
+    const row = existing.rows[0];
+    if (!row) {
+      throw new Error("Webhook event could not be claimed.");
+    }
+    if (row.processed_at) return "already_processed";
+
+    await work();
+
+    await client.query(
+      `UPDATE subscription_webhook_events
+       SET processed_at = NOW()
+       WHERE id = $1 AND processed_at IS NULL`,
+      [row.id]
+    );
+
+    return "processed";
+  } finally {
+    try {
+      await client.query("SELECT pg_advisory_unlock($1, $2)", [lockA, lockB]);
+    } finally {
+      client.release();
+    }
+  }
 }
 
 export async function markRazorpayWebhookEventProcessed(eventId: string) {

@@ -1,20 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, Play, Trash2 } from "lucide-react";
+import { Pencil, Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import type { ChurchVideo } from "@/types/church-video";
-import {
-  getVimeoEmbedUrl,
-  getYouTubeWatchUrl,
-} from "@/lib/media-url-validation";
+import { parseChurchVideoUrl } from "@/lib/media-url-validation";
 import { deleteChurchVideo, updateChurchVideo } from "@/lib/videos-client";
 import { useAllowTrialWrite } from "@/context/subscription-context";
 import { ContentActions } from "@/components/engagement/content-actions";
 import { ImageWithFallback } from "@/components/image-with-fallback";
 import { DEFAULT_SONG_COVER } from "@/config/site";
-import { useExternalMediaAllowed } from "@/components/cookies/cookie-consent";
+import { ExternalVideoEmbed } from "@/components/videos/external-video-embed";
+import { AddVideoSheet } from "@/components/videos/add-video-sheet";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,16 +29,6 @@ type ChurchVideoCardProps = {
   onChanged?: () => void;
 };
 
-function embedSrc(video: ChurchVideo): string | null {
-  if (video.provider === "vimeo") return getVimeoEmbedUrl(video.externalUrl);
-  return null;
-}
-
-function youtubeWatchUrl(video: ChurchVideo): string | null {
-  if (video.provider !== "youtube") return null;
-  return getYouTubeWatchUrl(video.externalUrl);
-}
-
 export function ChurchVideoCard({
   video,
   canManage,
@@ -48,10 +36,11 @@ export function ChurchVideoCard({
   onChanged,
 }: ChurchVideoCardProps) {
   const [open, setOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const allowWrite = useAllowTrialWrite();
-  const src = embedSrc(video);
-  const youtubeUrl = youtubeWatchUrl(video);
-  const poster = video.thumbnailUrl || DEFAULT_SONG_COVER;
+  const parsed = parseChurchVideoUrl(video.externalUrl);
+  const embedUrl = parsed?.embedUrl ?? null;
+  const poster = video.thumbnailUrl || parsed?.thumbnailUrl || DEFAULT_SONG_COVER;
 
   async function handleDelete() {
     if (!allowWrite({ action: "delete", resource: "video" })) return;
@@ -70,7 +59,7 @@ export function ChurchVideoCard({
   async function handleUnpublish() {
     if (
       !allowWrite({
-        action: video.published ? "publish" : "publish",
+        action: "publish",
         resource: "video",
       })
     ) {
@@ -92,17 +81,7 @@ export function ChurchVideoCard({
       <article className="app-interactive group relative overflow-hidden rounded-xl border border-border/50 bg-card/40">
         <button
           type="button"
-          onClick={() => {
-            if (youtubeUrl) {
-              window.open(youtubeUrl, "_blank", "noopener,noreferrer");
-              return;
-            }
-            if (src) {
-              setOpen(true);
-              return;
-            }
-            window.open(video.externalUrl, "_blank", "noopener,noreferrer");
-          }}
+          onClick={() => setOpen(true)}
           className="relative z-0 block w-full text-left"
         >
           <div className="relative aspect-video overflow-hidden bg-muted">
@@ -114,15 +93,8 @@ export function ChurchVideoCard({
               alt={video.title}
               className="object-cover"
             />
-            {youtubeUrl ?
-              <span className="absolute inset-0 bg-black/10 transition-colors duration-150 group-hover:bg-black/25" />
-            : null}
             <span className="absolute left-1/2 top-1/2 z-10 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white shadow-md transition-transform duration-150 group-hover:scale-105">
-              {youtubeUrl ?
-                <Play className="ml-0.5 size-6 fill-[#EF4444] text-[#EF4444]" />
-              : src ?
-                <Play className="ml-0.5 size-5 fill-current text-foreground" />
-              : <ExternalLink className="size-4 text-foreground" />}
+              <Play className="ml-0.5 size-5 fill-current text-foreground" />
             </span>
             {!video.published ?
               <span className="absolute left-2 top-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium">
@@ -141,6 +113,7 @@ export function ChurchVideoCard({
             : null}
             <p className="text-[11px] capitalize text-muted-foreground">
               {video.provider}
+              {embedUrl ? "" : " · open on provider"}
             </p>
           </div>
         </button>
@@ -155,6 +128,16 @@ export function ChurchVideoCard({
               onClick={() => void handleUnpublish()}
             >
               {video.published ? "Unpublish" : "Publish"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2"
+              onClick={() => setEditOpen(true)}
+              aria-label="Edit video"
+            >
+              <Pencil className="size-4" />
             </Button>
             <Button
               type="button"
@@ -175,8 +158,12 @@ export function ChurchVideoCard({
           <DialogHeader className="px-4 pt-4">
             <DialogTitle className="pr-8 text-base">{video.title}</DialogTitle>
           </DialogHeader>
-          {src ? <ExternalVideo src={src} title={video.title} /> : null}
-          <div className={cn("flex justify-end px-4 pb-4", src && "pt-0")}>
+          <ExternalVideoEmbed
+            src={embedUrl}
+            title={video.title}
+            originalUrl={video.externalUrl}
+          />
+          <div className={cn("flex justify-end px-4 pb-4")}>
             <Button asChild variant="outline" size="sm">
               <a href={video.externalUrl} target="_blank" rel="noopener noreferrer">
                 Open original
@@ -185,31 +172,16 @@ export function ChurchVideoCard({
           </div>
         </DialogContent>
       </Dialog>
-    </>
-  );
-}
 
-function ExternalVideo({ src, title }: { src: string; title: string }) {
-  const allowed = useExternalMediaAllowed();
-  const [clicked, setClicked] = useState(false);
-  if (!allowed && !clicked) {
-    return (
-      <div className="flex aspect-video w-full items-center justify-center bg-black p-4">
-        <Button type="button" onClick={() => setClicked(true)}>
-          Load external video
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="aspect-video w-full bg-black">
-      <iframe
-        src={src}
-        title={title}
-        className="h-full w-full"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-      />
-    </div>
+      {canManage && getToken ?
+        <AddVideoSheet
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          getToken={getToken}
+          onSaved={onChanged}
+          video={video}
+        />
+      : null}
+    </>
   );
 }

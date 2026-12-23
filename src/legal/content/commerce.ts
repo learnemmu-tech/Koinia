@@ -32,7 +32,7 @@ export const COMMERCE_DOCUMENTS: LegalDocumentDraft[] = [
         "NEXT_LOCALE stores the language a visitor selected, for one year. It is set when a language is chosen.",
         "sidebar_state remembers whether the signed-in sidebar is open, for 7 days.",
         "theme-config can store appearance settings.",
-        "The cookie inventory labels some of these as preference technologies. The language and sidebar cookies are currently set when the visitor uses those controls. They are not blocked by the preferences toggle.",
+        "The language and sidebar cookies are preference technologies. They are stored only after preference cookies are allowed. A language or sidebar choice can still apply for the current visit without saving that cookie.",
       ]),
       section("optional", "Optional analytics and external media", [
         "Vercel Analytics loads only after analytics consent is stored.",
