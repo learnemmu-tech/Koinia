@@ -67,21 +67,55 @@ export function AddVideoSheet({
     () => onOpenChange(false)
   );
 
+  const source = React.useMemo(
+    () => ({
+      id: video?.id ?? "",
+      title: video?.title ?? "",
+      description: video?.description ?? "",
+      externalUrl: video?.externalUrl ?? "",
+      thumbnailUrl: video?.thumbnailUrl ?? "",
+      category: (video?.category ?? "Other") as ShortCategory,
+      tags: video?.tags.join(", ") ?? "",
+      published: video?.published ?? true,
+    }),
+    [
+      video?.id,
+      video?.title,
+      video?.description,
+      video?.externalUrl,
+      video?.thumbnailUrl,
+      video?.category,
+      video?.tags,
+      video?.published,
+    ]
+  );
+
   function reset() {
-    setTitle(video?.title ?? "");
-    setDescription(video?.description ?? "");
-    setExternalUrl(video?.externalUrl ?? "");
-    setThumbnailUrl(video?.thumbnailUrl ?? "");
-    setCategory(video?.category ?? "Other");
-    setTags(video?.tags.join(", ") ?? "");
-    setPublished(video?.published ?? true);
+    setTitle(source.title);
+    setDescription(source.description);
+    setExternalUrl(source.externalUrl);
+    setThumbnailUrl(source.thumbnailUrl);
+    setCategory(source.category);
+    setTags(source.tags);
+    setPublished(source.published);
   }
 
+  const openedFor = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (open) reset();
-    // Reset when the sheet opens for create or a different video.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, video?.id]);
+    if (!open) {
+      openedFor.current = null;
+      return;
+    }
+    if (openedFor.current === source.id) return;
+    openedFor.current = source.id;
+    setTitle(source.title);
+    setDescription(source.description);
+    setExternalUrl(source.externalUrl);
+    setThumbnailUrl(source.thumbnailUrl);
+    setCategory(source.category);
+    setTags(source.tags);
+    setPublished(source.published);
+  }, [open, source]);
 
   React.useEffect(() => {
     const parsed = parseChurchVideoUrl(externalUrl);
