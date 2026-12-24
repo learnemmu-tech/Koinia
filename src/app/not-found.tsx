@@ -7,6 +7,9 @@ import { siteConfig } from "@/config/site";
 export const metadata: Metadata = {
   title: `Page Not Found | ${siteConfig.name}`,
   description: "The page you are looking for could not be found.",
+  robots: { index: false, follow: false },
+  // Clear the root layout canonical, which points at the public homepage.
+  alternates: { canonical: null },
 };
 
 const NotFound = () => {

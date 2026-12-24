@@ -7,6 +7,7 @@ import { siteConfig } from "@/config/site";
 import { firebaseAuth } from "@/lib/firebase-auth-service";
 import { cn } from "@/lib/utils";
 import type { BillingInterval, PlanId } from "@/types/subscription";
+import { customerCheckoutFailureMessage } from "@/lib/subscription/razorpay-checkout-failure";
 
 declare global {
   interface Window {
@@ -314,7 +315,7 @@ export function RazorpaySubscriptionButton({
             subscriptionId: failedSubscriptionId,
             diagnostics: error,
           });
-          reject(new Error("Payment could not be completed."));
+          reject(new Error(customerCheckoutFailureMessage(error ?? {})));
         });
         razorpay.open();
       });

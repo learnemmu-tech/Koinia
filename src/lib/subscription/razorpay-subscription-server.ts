@@ -39,6 +39,10 @@ import {
   TERMINAL_PROVIDER_STATUSES,
   type ProviderLookup,
 } from "@/lib/subscription/checkout-claim";
+import {
+  isAlreadyCancelledRazorpayError,
+  unusedCheckoutCancelDecision,
+} from "@/lib/subscription/razorpay-checkout-failure";
 
 const AWAITING_CHARGE_STATUSES = new Set(["created", "authenticated", "pending"]);
 
@@ -281,13 +285,32 @@ async function cancelCheckoutSubscriptionIfUnlinked(
   subscriptionId: string
 ) {
   const current = await getOrganizationSubscription(organizationId);
-  if (current?.razorpaySubscriptionId === subscriptionId) return;
+  let providerStatus: string | null = null;
+  try {
+    const fetched = await fetchRazorpaySubscription(subscriptionId);
+    providerStatus = fetched.status;
+  } catch (error) {
+    console.error("[razorpay checkout] unused subscription status lookup failed", {
+      organizationId,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+
+  const decision = unusedCheckoutCancelDecision({
+    localSubscriptionId: current?.razorpaySubscriptionId,
+    targetSubscriptionId: subscriptionId,
+    providerStatus,
+  });
+  if (decision !== "cancel") return;
+
   try {
     await cancelRazorpaySubscription(subscriptionId, { atCycleEnd: false });
   } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown";
+    if (isAlreadyCancelledRazorpayError(message)) return;
     console.error("[razorpay checkout] unused subscription cancel failed", {
       organizationId,
-      error: error instanceof Error ? error.message : "unknown",
+      error: message,
     });
   }
 }

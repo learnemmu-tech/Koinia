@@ -6,6 +6,16 @@ export function isPublicLegalStatus(status: string): boolean {
   return PUBLIC_STATUSES.includes(status as LegalReviewStatus);
 }
 
+/** Published snapshots may be indexed. Current authored text stays noindex until publication. */
+export function legalDocumentRobots(publication: "published" | "current_text"): {
+  index: boolean;
+  follow: boolean;
+} {
+  return publication === "published"
+    ? { index: true, follow: true }
+    : { index: false, follow: true };
+}
+
 /** Archived versions stay readable. Drafts and unapproved copies do not. */
 export function isHistoricallyReadableStatus(status: string): boolean {
   return status === "published" || status === "archived";

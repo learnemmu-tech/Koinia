@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { failSubscriptionCheckoutAttempt } from "@/lib/subscription/razorpay-subscription-server";
+import { isBankDeclinedPayment } from "@/lib/subscription/razorpay-checkout-failure";
 import {
   authErrorResponse,
   requireBillingAdmin,
@@ -67,7 +68,8 @@ export async function POST(request: Request) {
       ...body.diagnostics,
       subscriptionId: body.subscriptionId.trim(),
     });
-    console.error("[api/subscription/razorpay/failure]", {
+    const logFailure = isBankDeclinedPayment(diagnostics) ? console.warn : console.error;
+    logFailure("[api/subscription/razorpay/failure]", {
       organizationId: auth.organizationId,
       ...diagnostics,
     });

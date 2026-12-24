@@ -7,6 +7,7 @@ import { PrivacyRequestForm } from "@/components/legal/privacy-request-form";
 import { LOCALE_COOKIE, parseLocale } from "@/i18n/config";
 import { getLegalDraft } from "@/legal/documents";
 import { LEGAL_DOCUMENT_SLUGS, isLegalDocumentSlug, legalDocumentPath } from "@/legal/paths";
+import { legalDocumentRobots } from "@/legal/publication";
 import { LEGAL_PRESENTATION } from "@/legal/presentation";
 import { resolveReadableDocument } from "@/legal/resolve-document";
 import { getPublishedLegalVersion } from "@/lib/legal/repository";
@@ -29,10 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: presentation.title,
     description: presentation.summary ?? document.summary,
-    robots:
-      document.publication === "published"
-        ? { index: true, follow: true }
-        : { index: false, follow: true },
+    robots: legalDocumentRobots(document.publication),
     alternates: { canonical: `${MARKETING_ORIGIN}${legalDocumentPath(slug)}` },
   };
 }

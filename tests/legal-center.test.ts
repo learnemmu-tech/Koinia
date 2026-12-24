@@ -132,8 +132,10 @@ test("public legal pages render each document instead of a shared pending notice
   const page = readFileSync("src/app/legal/[slug]/page.tsx", "utf8");
   assert.equal(page.includes("not shown as"), false);
   assert.equal(page.includes("resolveReadableDocument"), true);
-  assert.equal(page.includes('publication === "published"'), true);
-  assert.equal(page.includes("index: false"), true);
+  assert.equal(page.includes("legalDocumentRobots"), true);
+  const publication = readFileSync("src/legal/publication.ts", "utf8");
+  assert.equal(publication.includes('publication === "published"'), true);
+  assert.equal(publication.includes("index: false"), true);
   const sitemap = readFileSync("src/app/sitemap.ts", "utf8");
   assert.equal(sitemap.includes('reviewStatus === "published"'), true);
   const terms = readFileSync("src/legal/content/terms.ts", "utf8");

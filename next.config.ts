@@ -244,6 +244,11 @@ const config: NextConfig = {
       },
       { source: "/terms", destination: "/legal/terms", permanent: true },
       { source: "/privacy", destination: "/legal/privacy", permanent: true },
+      // Obsolete domain-parking path from the pre-launch apex host.
+      { source: "/lander", destination: "/", permanent: true },
+      { source: "/lander/", destination: "/", permanent: true },
+      { source: "/shorts", destination: "/videos?tab=shorts", permanent: true },
+      { source: "/shorts/", destination: "/videos?tab=shorts", permanent: true },
     ];
   },
 };
