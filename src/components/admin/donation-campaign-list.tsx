@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ShareCampaignButton } from "@/components/donations/share-campaign-button";
 import { DEFAULT_SONG_COVER } from "@/config/site";
 import {
   deleteDonationCampaign,
@@ -146,6 +147,13 @@ export function DonationCampaignList({
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {campaign.status === "active" ? (
+                      <ShareCampaignButton
+                        campaignId={campaign.id}
+                        title={campaign.title}
+                        description={campaign.description}
+                      />
+                    ) : null}
                     <Button
                       size="sm"
                       variant="outline"

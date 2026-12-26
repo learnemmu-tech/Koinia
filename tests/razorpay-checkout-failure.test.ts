@@ -6,6 +6,7 @@ import test from "node:test";
 import { chargeConfirmsPaidAccess } from "../src/lib/subscription/billing-eligibility.ts";
 import {
   customerCheckoutFailureMessage,
+  customerSafeSubscriptionCreateError,
   isAlreadyCancelledRazorpayError,
   isBankDeclinedPayment,
   unusedCheckoutCancelDecision,
@@ -98,6 +99,36 @@ test("active subscription is not accidentally cancelled by failure cleanup", () 
     }),
     "skip_active"
   );
+  assert.equal(
+    unusedCheckoutCancelDecision({
+      targetSubscriptionId: "sub_auth",
+      providerStatus: "authenticated",
+    }),
+    "skip_in_progress"
+  );
+  assert.equal(
+    unusedCheckoutCancelDecision({
+      targetSubscriptionId: "sub_unknown",
+      providerStatus: null,
+    }),
+    "skip_unverified"
+  );
+});
+
+test("subscription create errors stay customer-safe", () => {
+  const leaked = customerSafeSubscriptionCreateError(
+    new Error(
+      "RAZORPAY_STARTER_MONTHLY_PLAN_ID (plan_U9DvEncEmxlEjx) was not found on this Razorpay account. HTTP 404"
+    )
+  );
+  assert.equal(leaked.error.includes("plan_"), false);
+  assert.equal(leaked.error.includes("HTTP"), false);
+  assert.equal(leaked.classification, "plan_mismatch");
+  const auth = customerSafeSubscriptionCreateError(
+    new Error("Razorpay authentication failed during subscription create. Check that the Test or Live Key ID")
+  );
+  assert.equal(auth.error.includes("Key"), false);
+  assert.match(auth.error, /temporarily unavailable/i);
 });
 
 test("genuine Razorpay cancellation failures remain observable", () => {

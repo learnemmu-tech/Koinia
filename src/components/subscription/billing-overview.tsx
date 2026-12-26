@@ -212,6 +212,11 @@ export function BillingOverview({
             </div>
           ))}
         </dl>
+        {snapshot.checkoutRecovery?.message ?
+          <p className="border-t border-border/70 px-4 py-3 text-sm text-muted-foreground sm:px-5">
+            {snapshot.checkoutRecovery.message}
+          </p>
+        : null}
         {trial.access === "expired" ?
           <p className="border-t border-border/70 px-4 py-3 text-sm text-muted-foreground sm:px-5">
             {t("trialEndedBody")}

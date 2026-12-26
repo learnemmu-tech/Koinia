@@ -92,6 +92,8 @@ export const donations = pgTable(
     donorName: text("donor_name").notNull(),
     donorEmail: text("donor_email").notNull(),
     amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    /** Donor-selected amount. `amount` remains the actual transferred or verified amount. */
+    intendedAmount: numeric("intended_amount", { precision: 12, scale: 2 }),
     currency: donationCurrencyEnum("currency").notNull(),
     paymentStatus: paymentStatusEnum("payment_status")
       .notNull()

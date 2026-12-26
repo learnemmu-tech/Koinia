@@ -43,7 +43,10 @@ import {
   isTemporaryTrialAllowanceLimitKey,
   TEMPORARY_TRIAL_CONTENT_ALLOWANCE_ENABLED,
 } from "./trial-allowance";
-import { reconcileOrganizationBilling } from "./razorpay-subscription-server";
+import {
+  getOrganizationCheckoutRecovery,
+  reconcileOrganizationBilling,
+} from "./razorpay-subscription-server";
 import { computeOrganizationUsage } from "./usage-server";
 
 async function getOrganizationCreatedAt(
@@ -192,6 +195,16 @@ export const getSubscriptionSnapshot = cache(async function getSubscriptionSnaps
   const features = resolved.features;
   const usageChecks = buildUsageChecks(usage, limits);
 
+  const checkoutRecovery = orgId
+    ? await getOrganizationCheckoutRecovery(orgId).catch((error) => {
+        console.error("[subscription] checkout recovery lookup failed", {
+          organizationId: orgId,
+          error: error instanceof Error ? error.message : "unknown",
+        });
+        return undefined;
+      })
+    : undefined;
+
   await logRequestStage("subscription.snapshot", snapshotStarted);
   return {
     subscription,
@@ -201,6 +214,7 @@ export const getSubscriptionSnapshot = cache(async function getSubscriptionSnaps
     usage,
     usageChecks,
     trial,
+    checkoutRecovery,
   };
 });
 

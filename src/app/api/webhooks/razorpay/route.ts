@@ -77,7 +77,10 @@ export async function POST(request: Request) {
             subscriptionId: paymentSubscriptionId,
           },
           async () => {
-            await failSubscriptionCheckoutByProviderId(paymentSubscriptionId);
+            const released = await failSubscriptionCheckoutByProviderId(
+              paymentSubscriptionId
+            );
+            if (!released) return;
             try {
               await notifySubscriptionPaymentFailed({
                 razorpaySubscriptionId: paymentSubscriptionId,

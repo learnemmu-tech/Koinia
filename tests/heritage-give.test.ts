@@ -19,7 +19,10 @@ test("Heritage Give page uses the campaign card listing with church-scoped route
   assert.match(source, /DonationsListClient/);
   assert.match(source, /clientSync=\{false\}/);
   assert.match(source, /hrefPrefix=\{churchWebsitePath\(model\.church\.slug, "\/give"\)\}/);
-  assert.match(source, /Support active ministry campaigns/);
+  assert.match(source, /getTranslations\("heritage\.giving"\)/);
+  assert.match(source, /description=\{t\("description"\)\}/);
+  const messages = readFileSync(join(root, "messages/en.json"), "utf8");
+  assert.match(messages, /Support active ministry campaigns/);
   assert.match(source, /DonationCampaignDetailClient/);
   assert.match(source, /listHref=\{churchWebsitePath\(model\.church\.slug, "\/give"\)\}/);
   assert.match(source, /clientSync=\{false\}/);
@@ -54,5 +57,7 @@ test("Heritage videos listing includes a working search over title and descripti
   assert.match(list, /ContentListToolbar/);
   assert.match(list, /video\.title/);
   assert.match(list, /video\.description/);
-  assert.match(list, /No videos match that search/);
+  assert.match(list, /t\("noVideoMatch"\)/);
+  const messages = readFileSync(join(root, "messages/en.json"), "utf8");
+  assert.match(messages, /No videos match that search/);
 });

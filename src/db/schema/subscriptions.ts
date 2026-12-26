@@ -8,6 +8,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -63,6 +64,9 @@ export const subscriptions = pgTable(
     index("subscriptions_razorpay_subscription_id_idx").on(
       table.razorpaySubscriptionId
     ),
+    uniqueIndex("subscriptions_razorpay_subscription_id_unique")
+      .on(table.razorpaySubscriptionId)
+      .where(sql`${table.razorpaySubscriptionId} is not null`),
     index("subscriptions_stripe_customer_id_idx").on(table.stripeCustomerId),
   ]
 );

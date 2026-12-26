@@ -26,6 +26,7 @@ type RazorpaySubscriptionResponse = {
   notes?: Record<string, string>;
   short_url?: string | null;
   change_scheduled_at?: number | null;
+  created_at?: number | string | null;
 };
 
 type RazorpayCustomerResponse = {
@@ -81,7 +82,7 @@ function getTotalCount(): number {
   return parseRazorpaySubscriptionTotalCount(process.env.RAZORPAY_SUBSCRIPTION_TOTAL_COUNT);
 }
 
-class RazorpayApiError extends Error {
+export class RazorpayApiError extends Error {
   readonly status: number;
   readonly code?: string;
   readonly reason?: string;
@@ -209,6 +210,28 @@ export async function fetchRazorpaySubscription(
   );
 }
 
+export async function listRazorpaySubscriptions(input: {
+  from: number;
+  to: number;
+  count?: number;
+  skip?: number;
+}): Promise<{ items: RazorpaySubscriptionResponse[]; complete: boolean }> {
+  const count = Math.min(Math.max(input.count ?? 100, 1), 100);
+  const skip = Math.max(input.skip ?? 0, 0);
+  const params = new URLSearchParams({
+    from: String(Math.floor(input.from)),
+    to: String(Math.floor(input.to)),
+    count: String(count),
+    skip: String(skip),
+  });
+  const body = await razorpayRequest<{
+    items?: RazorpaySubscriptionResponse[];
+    count?: number;
+  }>(`/subscriptions?${params.toString()}`, "GET");
+  const items = Array.isArray(body.items) ? body.items : [];
+  return { items, complete: items.length < count };
+}
+
 export async function ensureRazorpayCustomer({
   existingCustomerId,
   name,
@@ -248,27 +271,13 @@ export async function ensureRazorpayCustomer({
   return created.id ?? null;
 }
 
-export async function createRazorpaySubscription({
+export async function validateRazorpayCheckoutPlan({
   planId,
-  organizationId,
-  customerId,
-  notifyEmail,
-  notifyPhone,
-  startAt,
   billingInterval = "monthly",
 }: {
   planId: Extract<PlanId, "starter" | "professional">;
-  organizationId: string;
-  customerId?: string | null;
-  notifyEmail?: string;
-  notifyPhone?: string;
-  startAt?: number;
   billingInterval?: BillingInterval;
-}): Promise<RazorpaySubscriptionResponse> {
-  const linkedCustomerId = customerId?.trim() || undefined;
-  const email = notifyEmail?.trim() || undefined;
-  const phone = notifyPhone?.trim() || undefined;
-  const canNotify = Boolean(linkedCustomerId || email || phone);
+}): Promise<{ razorpayPlanId: string }> {
   const resolved = resolveRazorpayPlanId(planId, billingInterval);
   const razorpayPlanId = resolved.razorpayPlanId;
   let plan: RazorpayPlanResponse;
@@ -289,6 +298,43 @@ export async function createRazorpaySubscription({
       `${resolved.envName} amount does not match the ${resolved.campaign} ${billingInterval} catalog price.`
     );
   }
+  return { razorpayPlanId };
+}
+
+export async function createRazorpaySubscription({
+  planId,
+  organizationId,
+  customerId,
+  notifyEmail,
+  notifyPhone,
+  startAt,
+  billingInterval = "monthly",
+  checkoutAttemptId,
+  requestId,
+  planAlreadyValidated = false,
+}: {
+  planId: Extract<PlanId, "starter" | "professional">;
+  organizationId: string;
+  customerId?: string | null;
+  notifyEmail?: string;
+  notifyPhone?: string;
+  startAt?: number;
+  billingInterval?: BillingInterval;
+  checkoutAttemptId?: string;
+  requestId?: string;
+  planAlreadyValidated?: boolean;
+}): Promise<RazorpaySubscriptionResponse> {
+  const linkedCustomerId = customerId?.trim() || undefined;
+  const email = notifyEmail?.trim() || undefined;
+  const phone = notifyPhone?.trim() || undefined;
+  const canNotify = Boolean(linkedCustomerId || email || phone);
+  const resolved = resolveRazorpayPlanId(planId, billingInterval);
+  const razorpayPlanId = planAlreadyValidated
+    ? resolved.razorpayPlanId
+    : (await validateRazorpayCheckoutPlan({ planId, billingInterval })).razorpayPlanId;
+  // POST /v1/subscriptions documents plan_id, total_count, quantity,
+  // customer_notify, start_at, expire_by, addons, and notes only.
+  // There is no Idempotency-Key or subscription-create idempotency header.
   return razorpayRequest<RazorpaySubscriptionResponse>("/subscriptions", "POST", {
     plan_id: razorpayPlanId,
     total_count: getTotalCount(),
@@ -309,6 +355,10 @@ export async function createRazorpaySubscription({
       planId,
       billingInterval,
       campaign: resolved.campaign,
+      ...(checkoutAttemptId?.trim()
+        ? { checkoutAttemptId: checkoutAttemptId.trim() }
+        : {}),
+      ...(requestId?.trim() ? { requestId: requestId.trim() } : {}),
       ...(startAt ? { replacesAtPeriodEnd: "true" } : {}),
     },
   });

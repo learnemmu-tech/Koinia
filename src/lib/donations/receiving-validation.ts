@@ -86,13 +86,28 @@ export function imageBytesMatchDeclaredType(mimeType: string, bytes: Uint8Array)
 }
 
 export function sameDonationSubmission(
-  existing: { campaignId: string; amount: string; donorEmail: string },
-  next: { campaignId: string; amountPaise: number; donorEmail: string }
+  existing: {
+    campaignId: string;
+    amount: string;
+    donorEmail: string;
+    intendedAmount?: string | null;
+  },
+  next: {
+    campaignId: string;
+    amountPaise: number;
+    donorEmail: string;
+    intendedAmountPaise?: number;
+  }
 ): boolean {
+  const intendedMatches =
+    next.intendedAmountPaise === undefined ||
+    (existing.intendedAmount ?? existing.amount) ===
+      paiseToInrString(next.intendedAmountPaise);
   return (
     existing.campaignId === next.campaignId &&
     existing.donorEmail === next.donorEmail.trim().toLowerCase() &&
-    existing.amount === paiseToInrString(next.amountPaise)
+    existing.amount === paiseToInrString(next.amountPaise) &&
+    intendedMatches
   );
 }
 

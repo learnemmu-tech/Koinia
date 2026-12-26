@@ -21,6 +21,8 @@ export function DeferredWorkspaceAudio({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (!Shell) return <>{children}</>;
-  return <Shell>{children}</Shell>;
+  // One wrapper keeps JSON-LD, the page, and the modal slot as a single child.
+  const content = <div className="contents">{children}</div>;
+  if (!Shell) return content;
+  return <Shell>{content}</Shell>;
 }

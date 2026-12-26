@@ -27,11 +27,11 @@ export function RootClientShell({
   return (
     <I18nProvider initialLocale={initialLocale} messages={messages}>
       <Providers initialChurches={[]} initialActiveChurchId={initialActiveChurchId}>
-        <>
+        <div className="contents">
           <SiteJsonLd />
           {children}
           {modal}
-        </>
+        </div>
       </Providers>
     </I18nProvider>
   );

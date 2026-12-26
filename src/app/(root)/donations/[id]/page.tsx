@@ -4,8 +4,7 @@ import {
   DonationCampaignDetailClient,
 } from "@/components/donations/donation-campaign-detail-client";
 import { JsonLd } from "@/components/seo/json-ld";
-import { resolvePageContentQuery } from "@/lib/content/page-content-query";
-import { getDonationCampaignByIdCached } from "@/lib/cached-donation-data";
+import { getPublicActiveDonationCampaign } from "@/lib/donations/public-campaign";
 import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 
 export const revalidate = 60;
@@ -18,8 +17,8 @@ export async function generateMetadata({
   params,
 }: DonationCampaignPageProps): Promise<Metadata> {
   const { id } = await params;
-  const { contentQuery } = await resolvePageContentQuery();
-  const campaign = await getDonationCampaignByIdCached(contentQuery, id);
+  const published = await getPublicActiveDonationCampaign(id);
+  const campaign = published?.campaign ?? null;
 
   if (!campaign || campaign.status !== "active") {
     return { title: "Campaign Not Found" };
@@ -39,8 +38,8 @@ export default async function DonationCampaignPage({
   params,
 }: DonationCampaignPageProps) {
   const { id } = await params;
-  const { contentQuery } = await resolvePageContentQuery();
-  const campaign = await getDonationCampaignByIdCached(contentQuery, id);
+  const published = await getPublicActiveDonationCampaign(id);
+  const campaign = published?.campaign ?? null;
   const path = `/donations/${encodeURIComponent(id)}`;
 
   return (
@@ -57,7 +56,12 @@ export default async function DonationCampaignPage({
           ])}
         />
       : null}
-      <DonationCampaignDetailClient campaignId={id} initialCampaign={campaign} />
+      <DonationCampaignDetailClient
+        campaignId={id}
+        initialCampaign={campaign}
+        church={published?.church ?? null}
+        clientSync={false}
+      />
     </article>
   );
 }

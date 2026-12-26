@@ -25,6 +25,7 @@ export function ChurchDonationReview({ churchId }: { churchId: string }) {
   const [donorName, setDonorName] = useState("");
   const offlineKey = useRef("");
   const [savingOffline, setSavingOffline] = useState(false);
+  const [verifiedAmounts, setVerifiedAmounts] = useState<Record<string, string>>({});
 
   async function refresh() {
     const next = await loadChurchDonationReport({ churchId });
@@ -57,11 +58,24 @@ export function ChurchDonationReview({ churchId }: { churchId: string }) {
     }
   }
 
-  async function decide(donationId: string, decision: "verified" | "rejected") {
+  async function decide(donationId: string, decision: "verified" | "rejected", submittedAmount: string) {
     const reason = decision === "rejected" ? window.prompt("Rejection reason") ?? "" : undefined;
-    if (decision === "verified" && !window.confirm("Mark this donation verified? A screenshot or reference is not proof of settlement.")) return;
+    const verifiedAmount = Number(verifiedAmounts[donationId] ?? submittedAmount);
+    if (decision === "verified") {
+      if (!Number.isFinite(verifiedAmount) || verifiedAmount <= 0) {
+        toast.error("Enter the actual amount received.");
+        return;
+      }
+      if (!window.confirm(`Verify ₹${verifiedAmount} as the amount received? A screenshot or reference is not proof of settlement.`)) return;
+    }
     try {
-      await decideChurchDonation({ churchId, donationId, decision, reason });
+      await decideChurchDonation({
+        churchId,
+        donationId,
+        decision,
+        reason,
+        verifiedAmount: decision === "verified" ? verifiedAmount : undefined,
+      });
       await refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update the donation.");
@@ -91,19 +105,69 @@ export function ChurchDonationReview({ churchId }: { churchId: string }) {
         {savingOffline ? "Recording…" : "Record offline donation"}
       </Button>
       <ul className="space-y-2">
-        {report?.rows.map((row) => (
-          <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
-            <span>
-              ₹{row.amount} · {row.receivingMethod ?? row.recordSource} · {row.verificationStatus ?? row.paymentStatus}
-            </span>
-            {row.verificationStatus === "awaiting_verification" ? (
-              <span className="flex gap-2">
-                <Button type="button" size="sm" onClick={() => void decide(row.id, "verified")}>Verify</Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => void decide(row.id, "rejected")}>Reject</Button>
+        {report?.rows.map((row) => {
+          const reference = row.paymentReference?.trim() ?? "";
+          const intendedAmount = row.intendedAmount ?? row.amount;
+          const amountsDiffer = Number(intendedAmount) !== Number(row.amount);
+          return (
+            <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+              <span className="space-y-1">
+                <span className="block">
+                  ₹{row.amount} · {row.receivingMethod ?? row.recordSource} · {row.verificationStatus ?? row.paymentStatus}
+                </span>
+                {amountsDiffer ? (
+                  <span className="block text-muted-foreground">
+                    Intended ₹{intendedAmount} · Submitted ₹{row.amount}
+                  </span>
+                ) : null}
+                {reference ? (
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span>
+                      UTR / reference: <span className="font-medium">{reference}</span>
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(reference).then(
+                          () => toast.success("UTR copied"),
+                          () => toast.error("Could not copy UTR")
+                        );
+                      }}
+                    >
+                      Copy
+                    </Button>
+                  </span>
+                ) : (
+                  <span className="block text-muted-foreground">No UTR / reference</span>
+                )}
               </span>
-            ) : null}
-          </li>
-        ))}
+              {row.verificationStatus === "awaiting_verification" ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    Amount received
+                    <Input
+                      type="number"
+                      min={1}
+                      step="0.01"
+                      className="h-9 w-28"
+                      value={verifiedAmounts[row.id] ?? row.amount}
+                      onChange={(event) =>
+                        setVerifiedAmounts((current) => ({
+                          ...current,
+                          [row.id]: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <Button type="button" size="sm" onClick={() => void decide(row.id, "verified", row.amount)}>Verify</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => void decide(row.id, "rejected", row.amount)}>Reject</Button>
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

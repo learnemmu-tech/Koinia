@@ -52,3 +52,17 @@ export function parseRequestedAmount(raw: string): { ok: true; amount: string } 
 export function approvalCreatesCampaign(): false {
   return false;
 }
+
+/** Active non-admin church members may request a donation. Admins review instead. */
+export function canSubmitMemberDonationRequest(input: {
+  platformRole?: string | null;
+  churchRole?: string | null;
+  organizationRole?: string | null;
+}): boolean {
+  if (input.platformRole === "super_admin") return false;
+  if (input.churchRole === "church_admin") return false;
+  if (input.organizationRole === "owner" || input.organizationRole === "org_admin") {
+    return false;
+  }
+  return true;
+}

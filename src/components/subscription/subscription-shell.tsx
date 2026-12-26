@@ -25,8 +25,10 @@ function SubscriptionOverlays() {
 export function SubscriptionShell({ children }: { children: React.ReactNode }) {
   return (
     <SubscriptionProvider>
-      <SubscriptionOverlays />
-      {children}
+      <>
+        <SubscriptionOverlays />
+        {children}
+      </>
     </SubscriptionProvider>
   );
 }

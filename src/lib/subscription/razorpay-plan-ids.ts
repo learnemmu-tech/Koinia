@@ -98,8 +98,10 @@ function allMappedIds(planId: PurchasablePlanId): string[] {
   return names.map(readEnv).filter((id): id is string => Boolean(id));
 }
 
-export function getPlanIdFromRazorpayPlanId(value: string): PurchasablePlanId | null {
-  const normalized = value.trim();
+export function getPlanIdFromRazorpayPlanId(
+  value: string | null | undefined
+): PurchasablePlanId | null {
+  const normalized = value?.trim() ?? "";
   if (!normalized) return null;
   if (allMappedIds("starter").includes(normalized)) return "starter";
   if (allMappedIds("professional").includes(normalized)) return "professional";

@@ -52,13 +52,14 @@ type CheckoutPrefill = {
 };
 
 type CreateResponse = {
-  mode?: "checkout" | "scheduled_change";
+  mode?: "checkout" | "scheduled_change" | "pending" | "activated";
   key?: string;
   subscriptionId?: string;
   planId?: PlanId;
   prefill?: CheckoutPrefill;
   message?: string;
   error?: string;
+  status?: string;
 };
 
 type CleanupResponse = {
@@ -154,10 +155,23 @@ export function RazorpaySubscriptionButton({
         body: JSON.stringify({ planId, billingInterval, requestId }),
       });
       const data = (await response.json()) as CreateResponse;
+      if (response.status === 202 || data.mode === "pending") {
+        toast.message(
+          data.message ??
+            "Payment is still processing. Paid access will appear automatically if it completes."
+        );
+        onComplete?.();
+        return;
+      }
       if (!response.ok) throw new Error(data.error ?? "Unable to start subscription.");
 
       if (data.mode === "scheduled_change") {
         toast.success(data.message ?? "Plan change scheduled.");
+        onComplete?.();
+        return;
+      }
+      if (data.mode === "activated") {
+        toast.success(data.message ?? "Your subscription is active.");
         onComplete?.();
         return;
       }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
 
 import { CatalogPager } from "@/components/worship/catalog-pager";
 import { DonationsListClient } from "@/components/donations/donations-list-client";
@@ -8,6 +9,8 @@ import { I18nPageHeading } from "@/components/i18n/page-heading";
 import { catalogPageQuery, sliceCatalogPage } from "@/lib/content/catalog-page";
 import { resolvePageContentQuery } from "@/lib/content/page-content-query";
 import { getActiveDonationCampaignsCached } from "@/lib/cached-donation-data";
+import { canShowMemberDonationRequest } from "@/lib/donations/request-service";
+import { getAppUserByClerkId } from "@/lib/postgres/app-user";
 import { pageContentClass } from "@/lib/responsive-classes";
 import { Button } from "@/components/ui/button";
 import { buildPageMetadata } from "@/lib/seo";
@@ -32,6 +35,12 @@ export default async function DonationsPage({
   const { contentQuery, isPlatformPublic } = await resolvePageContentQuery();
   const loaded = await getActiveDonationCampaignsCached(contentQuery, limit, offset);
   const { items: campaigns, hasMore } = sliceCatalogPage(loaded);
+  const { userId } = await auth();
+  const appUser = userId ? await getAppUserByClerkId(userId) : null;
+  const canRequestDonation =
+    !isPlatformPublic &&
+    appUser != null &&
+    (await canShowMemberDonationRequest(appUser.id));
 
   return (
     <section
@@ -41,11 +50,11 @@ export default async function DonationsPage({
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <I18nPageHeading ns="donations" headingId="donations-heading" />
         <div className="flex flex-wrap items-center gap-2">
-          {isPlatformPublic ? null : (
+          {canRequestDonation ? (
             <Button asChild variant="outline" size="sm" className="rounded-full">
               <Link href="/donations/requests">Request a Donation</Link>
             </Button>
-          )}
+          ) : null}
           <DonationsAdminBar
             contentScope={isPlatformPublic ? "platform_public" : "organization"}
           />

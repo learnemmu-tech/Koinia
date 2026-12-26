@@ -47,10 +47,10 @@ test("duplicate in-flight create requests conflict without a provider id", () =>
     now,
     provider: { kind: "none" },
   });
-  assert.deepEqual(decision, { action: "conflict" });
+  assert.deepEqual(decision, { action: "conflict", reason: "in_flight" });
 });
 
-test("a stale creating row without a provider id can be reclaimed after the in-flight window", () => {
+test("a stale creating row without a provider id searches for the original Razorpay subscription", () => {
   const decision = evaluateCheckoutClaim({
     existing: attempt({
       status: "creating",
@@ -63,7 +63,7 @@ test("a stale creating row without a provider id can be reclaimed after the in-f
     now,
     provider: { kind: "none" },
   });
-  assert.deepEqual(decision, { action: "replace" });
+  assert.deepEqual(decision, { action: "recover_orphan" });
 });
 
 test("terminal Razorpay or local checkout state allows a new attempt", () => {
@@ -75,7 +75,7 @@ test("terminal Razorpay or local checkout state allows a new attempt", () => {
       now,
       provider: { kind: "found", status: "created" },
     }),
-    { action: "replace", cancelProviderId: "sub_open" }
+      { action: "reuse" }
   );
   assert.deepEqual(
     evaluateCheckoutClaim({
@@ -85,7 +85,7 @@ test("terminal Razorpay or local checkout state allows a new attempt", () => {
       now,
       provider: { kind: "found", status: "cancelled" },
     }),
-    { action: "replace", cancelProviderId: "sub_open" }
+    { action: "replace" }
   );
   for (const status of ["cancelled", "expired", "completed", "failed", "abandoned"]) {
     assert.deepEqual(
@@ -121,7 +121,7 @@ test("unreachable or discarded provider lookup never reuses a stored subscriptio
       now,
       provider: { kind: "unreachable" },
     }),
-    { action: "conflict" }
+    { action: "conflict", reason: "unverified" }
   );
   assert.deepEqual(
     evaluateCheckoutClaim({
@@ -131,11 +131,11 @@ test("unreachable or discarded provider lookup never reuses a stored subscriptio
       now,
       provider: { kind: "none" },
     }),
-    { action: "conflict" }
+    { action: "conflict", reason: "unverified" }
   );
 });
 
-test("authenticated and pending provider states are not reopened in Checkout", () => {
+test("authenticated and pending unpaid checkouts wait instead of creating a replacement", () => {
   for (const status of ["authenticated", "pending"]) {
     assert.deepEqual(
       evaluateCheckoutClaim({
@@ -143,11 +143,37 @@ test("authenticated and pending provider states are not reopened in Checkout", (
         requestId: "req-refresh",
         planId: "starter",
         now,
-        provider: { kind: "found", status },
+        provider: { kind: "found", status, hasPaidCharge: false },
       }),
-      { action: "conflict" }
+      { action: "conflict", reason: "processing" }
     );
   }
+});
+
+test("authenticated checkout with a paid invoice is reconciled instead of replaced", () => {
+  assert.deepEqual(
+    evaluateCheckoutClaim({
+      existing: attempt({ providerStatus: "authenticated" }),
+      requestId: "req-refresh",
+      planId: "starter",
+      now,
+      provider: { kind: "found", status: "authenticated", hasPaidCharge: true },
+    }),
+    { action: "already_active" }
+  );
+});
+
+test("halted Razorpay subscriptions are not replaced with a second checkout", () => {
+  assert.deepEqual(
+    evaluateCheckoutClaim({
+      existing: attempt({ providerStatus: "halted" }),
+      requestId: "req-refresh",
+      planId: "starter",
+      now,
+      provider: { kind: "found", status: "halted" },
+    }),
+    { action: "already_active" }
+  );
 });
 
 test("switching plans while still created replaces and cancels the unused subscription", () => {
@@ -193,7 +219,7 @@ test("peek/lock provider id mismatch is treated as unverified, not reusable", ()
         lookup: { kind: "found", status: "created" },
       }),
     }),
-    { action: "conflict" }
+      { action: "conflict", reason: "unverified" }
   );
 });
 
@@ -218,7 +244,7 @@ test("concurrent creating requests conflict instead of creating a second subscri
     provider: { kind: "none" },
   });
   assert.deepEqual(first, { action: "insert" });
-  assert.deepEqual(second, { action: "conflict" });
+  assert.deepEqual(second, { action: "conflict", reason: "in_flight" });
 });
 
 test("scheduled same-plan checkout is not turned into a new subscription", () => {

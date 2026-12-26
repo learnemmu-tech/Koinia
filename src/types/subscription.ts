@@ -128,6 +128,12 @@ export type UsageCheck = {
   percent: number | null;
 };
 
+export type CheckoutRecoverySnapshot = {
+  state: "none" | "processing" | "reusable" | "needs_attention" | "unverified";
+  providerStatus: string | null;
+  message: string | null;
+};
+
 export type SubscriptionSnapshot = {
   subscription: ChurchSubscription;
   plan: PlanDefinition;
@@ -136,4 +142,5 @@ export type SubscriptionSnapshot = {
   usage: SubscriptionUsage;
   usageChecks: UsageCheck[];
   trial: TrialLifecycle;
+  checkoutRecovery?: CheckoutRecoverySnapshot;
 };

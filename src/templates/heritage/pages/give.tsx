@@ -47,6 +47,7 @@ export function HeritageGiveDetailPage({
       <DonationCampaignDetailClient
         campaignId={item.id}
         initialCampaign={item}
+        church={{ name: model.church.name, logoUrl: model.church.logoUrl }}
         listHref={churchWebsitePath(model.church.slug, "/give")}
         clientSync={false}
       />

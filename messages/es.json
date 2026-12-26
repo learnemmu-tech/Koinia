@@ -977,6 +977,7 @@
     "notIncluded": "No incluido",
     "cancelsAtPeriodEnd": "Se cancela al final del periodo",
     "pastDue": "Pago vencido",
+    "checkoutPending": "Pago en proceso",
     "active": "Activa",
     "trial": "Prueba",
     "trialEnded": "Prueba terminada",

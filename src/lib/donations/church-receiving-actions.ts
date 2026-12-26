@@ -121,6 +121,7 @@ export async function decideChurchDonation(input: {
   donationId: string;
   decision: "verified" | "rejected";
   reason?: string;
+  verifiedAmount?: number;
 }) {
   await reviewChurchDonation({ ...input, clerkId: await clerkId() });
 }

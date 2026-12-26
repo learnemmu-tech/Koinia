@@ -24,6 +24,7 @@ import {
   accountLast4,
   CHURCH_CAMPAIGN_ACTIVATE_ERROR,
   churchDonationMethodIsReady,
+  decryptDonationField,
   donationFieldEncryptionConfigured,
   encryptDonationField,
   imageBytesMatchDeclaredType,
@@ -98,6 +99,7 @@ export async function getChurchDonationSettings(clerkId: string, churchId: strin
       accountNumberMasked: method.accountNumberLast4
         ? `•••• ${method.accountNumberLast4}`
         : "",
+      accountNumber: revealChurchAccountNumber(method),
       ifscCode: method.ifscCode ?? "",
       branchName: method.branchName ?? "",
       ownershipStatus: method.ownershipStatus,
@@ -507,6 +509,36 @@ export async function previewChurchQr(clerkId: string, churchId: string) {
   return { url };
 }
 
+function revealChurchAccountNumber(method: {
+  accountNumberCiphertext?: string | null;
+  accountNumberLast4?: string | null;
+}): string {
+  if (method.accountNumberCiphertext) {
+    try {
+      return decryptDonationField(method.accountNumberCiphertext);
+    } catch {
+      return maskAccountNumber(method.accountNumberLast4 ?? "");
+    }
+  }
+  return maskAccountNumber(method.accountNumberLast4 ?? "");
+}
+
+async function publicCampaignRecord(campaignId: string) {
+  const [campaign] = await db
+    .select()
+    .from(donationCampaigns)
+    .where(eq(donationCampaigns.id, campaignId))
+    .limit(1);
+  if (!campaign || campaign.status !== "active" || !campaign.churchId) {
+    return null;
+  }
+  if (campaign.currency !== "INR") return null;
+  const now = Date.now();
+  if (campaign.startsAt && campaign.startsAt.getTime() > now) return null;
+  if (campaign.endsAt && campaign.endsAt.getTime() < now) return null;
+  return campaign;
+}
+
 async function enabledMethodsForCampaign(campaignId: string, churchId: string) {
   const selected = await db
     .select({ method: donationCampaignMethods.method })
@@ -571,20 +603,8 @@ export async function assertChurchCampaignCanActivate(input: {
 }
 
 export async function publicCampaignMethods(campaignId: string) {
-  const [campaign] = await db
-    .select()
-    .from(donationCampaigns)
-    .where(eq(donationCampaigns.id, campaignId))
-    .limit(1);
-  if (!campaign || campaign.status !== "active" || !campaign.churchId) {
-    return { methods: [], donorAcknowledgement: "" };
-  }
-  if (campaign.currency !== "INR") return { methods: [], donorAcknowledgement: "" };
-  const now = Date.now();
-  if (campaign.startsAt && campaign.startsAt.getTime() > now) {
-    return { methods: [], donorAcknowledgement: "" };
-  }
-  if (campaign.endsAt && campaign.endsAt.getTime() < now) {
+  const campaign = await publicCampaignRecord(campaignId);
+  if (!campaign?.churchId) {
     return { methods: [], donorAcknowledgement: "" };
   }
   const [profile] = await db
@@ -614,6 +634,7 @@ export async function publicCampaignMethods(campaignId: string) {
         displayName: method.displayName,
         instructions: method.instructions ?? "",
         qrUrl: url,
+        upiId: method.upiId ?? "",
       });
     } else if (method.method === "upi_id" && method.upiId) {
       result.push({
@@ -630,6 +651,7 @@ export async function publicCampaignMethods(campaignId: string) {
         accountHolderName: method.accountHolderName,
         bankName: method.bankName,
         accountNumber: maskAccountNumber(method.accountNumberLast4),
+        accountNumberMasked: maskAccountNumber(method.accountNumberLast4),
         ifscCode: method.ifscCode,
         branchName: method.branchName ?? "",
         ownershipStatus: "declared" as const,
@@ -642,6 +664,38 @@ export async function publicCampaignMethods(campaignId: string) {
   };
 }
 
+/** Full church receiving account, only for a donor completing a bank transfer. */
+export async function publicBankPaymentDetails(campaignId: string) {
+  const campaign = await publicCampaignRecord(campaignId);
+  if (!campaign?.churchId) return null;
+  const [profile] = await db
+    .select({
+      authorized: churchDonationProfiles.authorizedDeclaration,
+    })
+    .from(churchDonationProfiles)
+    .where(eq(churchDonationProfiles.churchId, campaign.churchId))
+    .limit(1);
+  if (!profile?.authorized) return null;
+  const methods = await enabledMethodsForCampaign(campaign.id, campaign.churchId);
+  const method = methods.find(
+    (row) => row.method === "bank_transfer" && row.accountNumberLast4
+  );
+  if (!method) return null;
+  const accountNumber = revealChurchAccountNumber(method);
+  if (!accountNumber || accountNumber.includes("•")) return null;
+  return {
+    campaignId: campaign.id,
+    churchId: campaign.churchId,
+    method: "bank_transfer" as const,
+    accountHolderName: method.accountHolderName,
+    bankName: method.bankName,
+    accountNumber,
+    ifscCode: method.ifscCode,
+    branchName: method.branchName ?? "",
+    instructions: method.instructions ?? "",
+  };
+}
+
 export async function submitChurchDonation(input: {
   campaignId: string;
   method: "upi_qr" | "upi_id" | "bank_transfer";
@@ -649,6 +703,7 @@ export async function submitChurchDonation(input: {
   donorEmail: string;
   donorPhone?: string;
   amount: number;
+  intendedAmount?: number;
   isAnonymous: boolean;
   paymentReference: string;
   idempotencyKey?: string;
@@ -661,7 +716,12 @@ export async function submitChurchDonation(input: {
   if (amountPaise === null) {
     throw new Error("Enter a valid amount in INR.");
   }
+  const intendedAmountPaise = inrAmountToPaise(input.intendedAmount ?? input.amount);
+  if (intendedAmountPaise === null) {
+    throw new Error("Enter a valid amount in INR.");
+  }
   const amount = paiseToInrString(amountPaise);
+  const intendedAmount = paiseToInrString(intendedAmountPaise);
   const [campaign] = await db
     .select()
     .from(donationCampaigns)
@@ -682,6 +742,7 @@ export async function submitChurchDonation(input: {
         id: donations.id,
         campaignId: donations.campaignId,
         amount: donations.amount,
+        intendedAmount: donations.intendedAmount,
         donorEmail: donations.donorEmail,
       })
       .from(donations)
@@ -692,6 +753,7 @@ export async function submitChurchDonation(input: {
         !sameDonationSubmission(existing, {
           campaignId: campaign.id,
           amountPaise,
+          intendedAmountPaise,
           donorEmail,
         })
       ) {
@@ -711,6 +773,7 @@ export async function submitChurchDonation(input: {
       donorEmail,
       donorPhone: input.donorPhone?.trim() || null,
       amount,
+      intendedAmount,
       currency: "INR",
       paymentStatus: "pending",
       paymentProvider: "church_direct",
@@ -859,11 +922,19 @@ export async function reviewChurchDonation(input: {
   donationId: string;
   decision: "verified" | "rejected";
   reason?: string;
+  verifiedAmount?: number;
 }) {
   const { user, church } = await requireManager(input.clerkId, input.churchId);
   if (input.decision === "rejected" && (input.reason?.trim().length ?? 0) < 3) {
     throw new Error("A rejection reason is required.");
   }
+  const verifiedAmountPaise =
+    input.decision === "verified" ? inrAmountToPaise(input.verifiedAmount ?? Number.NaN) : null;
+  if (input.decision === "verified" && verifiedAmountPaise === null) {
+    throw new Error("Enter the actual amount received.");
+  }
+  const verifiedAmount =
+    verifiedAmountPaise === null ? null : paiseToInrString(verifiedAmountPaise);
   await db.transaction(async (tx) => {
     const [existing] = await tx
       .select()
@@ -888,6 +959,7 @@ export async function reviewChurchDonation(input: {
       .set({
         paymentStatus: nextStatus,
         verificationStatus: input.decision,
+        amount: input.decision === "verified" && verifiedAmount ? verifiedAmount : existing.amount,
         rejectionReason: input.decision === "rejected" ? input.reason?.trim() : null,
         verifiedByUserId: user.id,
         verifiedAt: new Date(),
@@ -905,7 +977,7 @@ export async function reviewChurchDonation(input: {
       await tx
         .update(donationCampaigns)
         .set({
-          currentAmount: sql`${donationCampaigns.currentAmount} + ${existing.amount}`,
+          currentAmount: sql`${donationCampaigns.currentAmount} + ${verifiedAmount}`,
           updatedAt: new Date(),
         })
         .where(
@@ -930,7 +1002,12 @@ export async function reviewChurchDonation(input: {
       churchId: church.id,
       entityType: "donation",
       entityId: existing.id,
-      metadata: { method: existing.receivingMethod },
+      metadata: {
+        method: existing.receivingMethod,
+        intendedAmount: existing.intendedAmount ?? existing.amount,
+        submittedAmount: existing.amount,
+        verifiedAmount: input.decision === "verified" ? verifiedAmount : null,
+      },
     });
   });
 }
@@ -966,12 +1043,14 @@ export async function churchDonationReport(input: {
     .select({
       id: donations.id,
       amount: donations.amount,
+      intendedAmount: donations.intendedAmount,
       campaignId: donations.campaignId,
       receivingMethod: donations.receivingMethod,
       verificationStatus: donations.verificationStatus,
       paymentStatus: donations.paymentStatus,
       recordSource: donations.recordSource,
       donorName: donations.donorName,
+      paymentReference: donations.paymentReference,
       createdAt: donations.createdAt,
     })
     .from(donations)
@@ -985,6 +1064,7 @@ export async function churchDonationReport(input: {
     rows: rows.map((row) => ({
       ...row,
       amount: String(row.amount),
+      intendedAmount: row.intendedAmount == null ? String(row.amount) : String(row.intendedAmount),
       createdAt: row.createdAt.toISOString(),
     })),
   };

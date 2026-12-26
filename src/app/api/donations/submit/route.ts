@@ -12,6 +12,7 @@ const schema = z
     donorEmail: z.string().trim().email().max(200),
     donorPhone: z.string().trim().max(20).optional(),
     amount: z.number().positive().max(1_000_000),
+    intendedAmount: z.number().positive().max(1_000_000).optional(),
     isAnonymous: z.boolean(),
     paymentReference: z.string().trim().min(4).max(80),
     idempotencyKey: z.string().trim().min(8).max(128),

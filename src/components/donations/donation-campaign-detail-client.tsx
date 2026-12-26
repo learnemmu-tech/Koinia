@@ -7,6 +7,7 @@ import type { FirebaseDonationCampaign } from "@/types/firebase-donation";
 
 import { ContentAreaLoading } from "@/components/content-area-loading";
 import { DonateForm } from "@/components/donations/donate-form";
+import { ShareCampaignButton } from "@/components/donations/share-campaign-button";
 import { ImageWithFallback } from "@/components/image-with-fallback";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_SONG_COVER } from "@/config/site";
@@ -20,6 +21,7 @@ import { cn, getSongCoverUrl } from "@/lib/utils";
 type DonationCampaignDetailClientProps = {
   campaignId: string;
   initialCampaign: FirebaseDonationCampaign | null;
+  church?: { name: string; logoUrl?: string | null } | null;
   listHref?: string;
   clientSync?: boolean;
 };
@@ -55,7 +57,7 @@ function formatCampaignDate(ms: number): string | null {
   if (!ms || !Number.isFinite(ms)) return null;
   const date = new Date(ms);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("en-IN", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -69,6 +71,7 @@ export function DonationCampaignDetailSkeleton() {
 export function DonationCampaignDetailClient({
   campaignId,
   initialCampaign,
+  church = null,
   listHref = "/donations",
   clientSync = true,
 }: DonationCampaignDetailClientProps) {
@@ -110,12 +113,32 @@ export function DonationCampaignDetailClient({
 
   return (
     <article className="mx-auto w-full max-w-6xl space-y-7 px-4 pb-10 pt-4 sm:px-6 lg:pt-6">
-      <Link
-        href={listHref}
-        className="inline-flex items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        ← All Campaigns
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href={listHref}
+          className="inline-flex items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          ← All Campaigns
+        </Link>
+        <ShareCampaignButton
+          campaignId={campaign.id}
+          title={campaign.title}
+          description={campaign.description}
+        />
+      </div>
+
+      {church?.name ? (
+        <div className="flex items-center gap-3">
+          {church.logoUrl ? (
+            <img
+              src={church.logoUrl}
+              alt=""
+              className="size-10 rounded-full border border-border/70 object-cover"
+            />
+          ) : null}
+          <p className="text-sm font-medium text-foreground">{church.name}</p>
+        </div>
+      ) : null}
 
       {/* Hero: image + campaign info */}
       <section className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-8">
@@ -181,7 +204,7 @@ export function DonationCampaignDetailClient({
               </span>
             </p>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              of {goal} goal
+              Verified amount collected · of {goal} goal
             </p>
           </div>
           <p className="text-sm font-semibold tabular-nums text-foreground">

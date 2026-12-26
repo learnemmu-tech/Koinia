@@ -82,6 +82,7 @@ export function DonationSettingsPanel() {
   const [ifsc, setIfsc] = useState("");
   const [branch, setBranch] = useState("");
   const [masked, setMasked] = useState("");
+  const [fullAccount, setFullAccount] = useState("");
   const [bankEditing, setBankEditing] = useState(true);
   const [qrPreview, setQrPreview] = useState<string | null>(null);
   const [hasQr, setHasQr] = useState(false);
@@ -128,6 +129,7 @@ export function DonationSettingsPanel() {
           setIfsc(bankMethod.ifscCode);
           setBranch(bankMethod.branchName);
           setMasked(bankMethod.accountNumberMasked);
+          setFullAccount(bankMethod.accountNumber ?? "");
           const ready = Boolean(
             bankMethod.accountHolderName &&
               bankMethod.bankName &&
@@ -558,7 +560,7 @@ export function DonationSettingsPanel() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h3 className="font-semibold tracking-tight">Bank account</h3>
-                  <p className="text-xs text-muted-foreground">AES-encrypted at rest. Donors see the last four digits.</p>
+                  <p className="text-xs text-muted-foreground">AES-encrypted at rest. The public methods list shows only the last four digits.</p>
                 </div>
               </div>
               {bankReady && !bankEditing ? (
@@ -566,8 +568,8 @@ export function DonationSettingsPanel() {
                   <div>
                     <p className="font-medium">{holder}</p>
                     <p>{bank}{branch ? ` · ${branch}` : ""}</p>
-                    <p className="font-mono tabular-nums">{masked}</p>
-                    <p className="text-xs text-muted-foreground">IFSC {ifsc} · full number stays encrypted</p>
+                    <p className="font-mono tabular-nums">{fullAccount || masked}</p>
+                    <p className="text-xs text-muted-foreground">IFSC {ifsc} · visible to authorised church admins</p>
                   </div>
                   <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => setBankEditing(true)}>Update</Button>
                 </div>

@@ -38,7 +38,7 @@ test("donation security fixtures stay inside ebenezer_test", async (t) => {
   const connected = await client.query("select current_database() as name");
   assert.equal(connected.rows[0].name, "ebenezer_test");
 
-  const { DonationAccessError, getChurchDonationSettings, publicCampaignMethods, recordOfflineDonation, reviewChurchDonation, saveChurchQrImage, saveChurchReceivingMethod, submitChurchDonation } =
+  const { DonationAccessError, getChurchDonationSettings, publicBankPaymentDetails, publicCampaignMethods, recordOfflineDonation, reviewChurchDonation, saveChurchQrImage, saveChurchReceivingMethod, submitChurchDonation } =
     await import("../src/lib/donations/church-receiving.ts");
   const { userCanReviewChurchMemberships } = await import("../src/lib/postgres/session.ts");
   const { encryptDonationField } = await import("../src/lib/donations/receiving-validation.ts");
@@ -209,12 +209,14 @@ test("donation security fixtures stay inside ebenezer_test", async (t) => {
       churchId: churchA,
       donationId: pending.id,
       decision: "verified",
+      verifiedAmount: 250,
     }),
     reviewChurchDonation({
       clerkId: owner.clerk_id,
       churchId: churchA,
       donationId: pending.id,
       decision: "verified",
+      verifiedAmount: 250,
     }),
   ]);
   const after = await client.query(
@@ -273,8 +275,23 @@ test("donation security fixtures stay inside ebenezer_test", async (t) => {
     [churchA, orgId, encryptDonationField("123456789012")]
   );
   const publicMethods = JSON.stringify(await publicCampaignMethods(campaignId));
+  const paymentDetails = JSON.stringify(await publicBankPaymentDetails(campaignId));
+  const adminSettings = JSON.stringify(
+    await getChurchDonationSettings(owner.clerk_id, churchA)
+  );
+  let memberDenied = false;
+  try {
+    await getChurchDonationSettings(member.clerk_id, churchA);
+  } catch (error) {
+    memberDenied = error instanceof DonationAccessError;
+  }
   results["10-public-privacy"] =
-    publicMethods.includes("123456789012") || publicMethods.includes("accountNumberCiphertext")
+    publicMethods.includes("123456789012") ||
+    publicMethods.includes("accountNumberCiphertext") ||
+    paymentDetails.includes("accountNumberCiphertext") ||
+    !paymentDetails.includes("123456789012") ||
+    !adminSettings.includes("123456789012") ||
+    !memberDenied
       ? "FAIL sensitive bank data was public"
       : "PASS";
 
@@ -339,6 +356,12 @@ test("donation security fixtures stay inside ebenezer_test", async (t) => {
     await client.query(`delete from organizations where id = $1`, [orgId]);
     for (const id of ids) await client.query(`delete from users where id = $1`, [id]);
     await client.end();
+    try {
+      const { getPool } = await import("../src/db/index.ts");
+      await getPool().end().catch(() => undefined);
+    } catch {
+      // Pool may not have opened.
+    }
   });
 
   const failed = Object.entries(results).filter(([, value]) => !value.startsWith("PASS"));

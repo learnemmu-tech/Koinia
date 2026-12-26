@@ -15,6 +15,7 @@ import { DonationRequestNoticeEmail } from "@/emails/templates/donation-request-
 import { sendEmail } from "@/lib/email/send-email";
 import { resolveAppOrigin } from "@/lib/join-url";
 import {
+  canSubmitMemberDonationRequest,
   canTransitionDonationRequest,
   isDonationRequestCategory,
   parseRequestedAmount,
@@ -100,6 +101,7 @@ export async function memberChurchContext(userId: string) {
       email: users.email,
       churchId: users.activeChurchId,
       organizationId: users.organizationId,
+      platformRole: users.platformRole,
     })
     .from(users)
     .where(eq(users.id, userId))
@@ -119,6 +121,31 @@ export async function memberChurchContext(userId: string) {
     .limit(1);
   if (!membership) return null;
   return { ...user, churchId: user.churchId, role: membership.role };
+}
+
+async function organizationRoleFor(userId: string, organizationId: string) {
+  const [org] = await db
+    .select({ role: organizationMemberships.role })
+    .from(organizationMemberships)
+    .where(
+      and(
+        eq(organizationMemberships.userId, userId),
+        eq(organizationMemberships.organizationId, organizationId),
+        eq(organizationMemberships.status, "active")
+      )
+    )
+    .limit(1);
+  return org?.role ?? null;
+}
+
+export async function canShowMemberDonationRequest(userId: string) {
+  const member = await memberChurchContext(userId);
+  if (!member?.organizationId) return false;
+  return canSubmitMemberDonationRequest({
+    platformRole: member.platformRole,
+    churchRole: member.role,
+    organizationRole: await organizationRoleFor(userId, member.organizationId),
+  });
 }
 
 export async function submitDonationRequest(input: {
@@ -146,6 +173,12 @@ export async function submitDonationRequest(input: {
   }
   const member = await memberChurchContext(input.userId);
   if (!member) return { ok: false as const, error: "An active church membership is required." };
+  if (!(await canShowMemberDonationRequest(input.userId))) {
+    return {
+      ok: false as const,
+      error: "Church administrators cannot submit member donation requests.",
+    };
+  }
 
   const existing = await db
     .select({ id: donationRequests.id })
