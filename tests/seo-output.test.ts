@@ -19,6 +19,8 @@ test("robots and sitemap publish the canonical www origin", () => {
   assert.equal(sitemap.includes("/privacy"), false);
   assert.equal(sitemap.includes("/terms"), false);
   assert.equal(sitemap.includes("MARKETING_PUBLIC_PATHS"), true);
+  assert.equal(sitemap.includes("/search"), false);
+  assert.equal(sitemap.includes("/donations/success"), false);
 });
 
 test("structured data omits SearchAction and unapproved logos", () => {

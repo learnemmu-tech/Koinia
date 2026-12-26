@@ -11,6 +11,7 @@ import {
   type PendingDonationInput,
   type PendingDonationResult,
 } from "@/lib/postgres/features";
+import { isPostgresUuid } from "@/lib/postgres/uuid";
 import type {
   DonationCurrency,
   FirebaseDonation,
@@ -113,6 +114,7 @@ export async function getDonationForSuccessPage(
   donation: FirebaseDonation;
   campaign: FirebaseDonationCampaign;
 } | null> {
+  if (!isPostgresUuid(donationId)) return null;
   const donation = await getDonationById(donationId);
   if (!donation) return null;
   const campaign = await getDonationCampaignById(donation.campaignId);

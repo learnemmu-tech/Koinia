@@ -166,13 +166,9 @@ export const metadata: Metadata = {
   },
   description: siteConfig.description,
   keywords: [...SEO_KEYWORDS],
-  alternates: {
-    canonical: canonicalPublicOrigin(),
-  },
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: canonicalPublicOrigin(),
     title: siteConfig.name,
     description: siteConfig.description,
     siteName: siteConfig.name,

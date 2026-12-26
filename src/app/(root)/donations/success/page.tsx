@@ -1,4 +1,12 @@
+import type { Metadata } from "next";
+
 import { DonationSuccessClient } from "@/components/donations/donation-success-client";
+import { buildNoIndexFollowMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildNoIndexFollowMetadata(
+  "Donation receipt",
+  "Donation confirmation for a FaithSouls giving campaign."
+);
 
 type DonationSuccessPageProps = {
   searchParams: Promise<{ donationId?: string }>;

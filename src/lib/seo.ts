@@ -158,8 +158,7 @@ export function buildPageMetadata(options: PageMetadataOptions): Metadata {
 
 export function buildNoIndexMetadata(title: string, description?: string): Metadata {
   const resolvedDescription = description ?? `${title} — ${siteConfig.name}`;
-  // Do not canonicalize private pages to the public homepage. `null` clears the
-  // root layout canonical, which points at https://www.faithsouls.com.
+  // Private pages must not inherit a homepage canonical.
   return {
     title,
     description: resolvedDescription,
@@ -167,6 +166,27 @@ export function buildNoIndexMetadata(title: string, description?: string): Metad
       canonical: null,
     },
     robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
+    openGraph: {
+      title,
+      description: resolvedDescription,
+      siteName: siteConfig.name,
+    },
+  };
+}
+
+/** Public utility pages that should stay crawlable but out of the index. */
+export function buildNoIndexFollowMetadata(
+  title: string,
+  description?: string
+): Metadata {
+  const resolvedDescription = description ?? `${title} — ${siteConfig.name}`;
+  return {
+    title,
+    description: resolvedDescription,
+    alternates: {
+      canonical: null,
+    },
+    robots: { index: false, follow: true, googleBot: { index: false, follow: true } },
     openGraph: {
       title,
       description: resolvedDescription,

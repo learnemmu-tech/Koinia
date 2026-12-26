@@ -1,5 +1,7 @@
-import { ContentAreaLoading } from "@/components/content-area-loading";
+import { CatalogRouteLoading } from "@/components/worship/catalog-route-loading";
 
 export default function BooksLoading() {
-  return <ContentAreaLoading />;
+  return (
+    <CatalogRouteLoading ns="books" headingId="books-heading" showEyebrow={false} />
+  );
 }

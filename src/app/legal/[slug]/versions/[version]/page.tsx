@@ -12,9 +12,15 @@ type Props = { params: Promise<{ slug: string; version: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   if (!isLegalDocumentSlug(slug)) return { title: "Legal", robots: { index: false, follow: true } };
+  const canonical = `${MARKETING_ORIGIN}${legalDocumentPath(slug)}`;
   return {
     robots: { index: false, follow: true },
-    alternates: { canonical: `${MARKETING_ORIGIN}${legalDocumentPath(slug)}` },
+    alternates: { canonical },
+    openGraph: {
+      url: canonical,
+      siteName: "FaithSouls",
+      type: "website",
+    },
   };
 }
 

@@ -1,4 +1,4 @@
-import AppPrayerPage from "@/app/(root)/prayer-requests/page";
+import AppPrayerPage from "@/app/(root)/prayer-requests/(wall)/page";
 import { generateChurchWebsiteMetadata } from "@/lib/templates/church-page-metadata";
 import { usesSignatureAppExperience } from "@/lib/templates/signature-experience";
 import { requireChurchWebsite } from "@/lib/templates/require-church-website";

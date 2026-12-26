@@ -17,7 +17,9 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function PrayerRequestsPage() {
-  const { contentQuery } = await resolvePageContentQuery({ tenantOnly: true });
+  // Anonymous platform visitors receive platform-public prayers only.
+  // Church URLs still resolve through the request church scope.
+  const { contentQuery } = await resolvePageContentQuery();
   const requests = await getApprovedPrayerRequestsCached(contentQuery);
 
   return (

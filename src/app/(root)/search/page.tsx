@@ -1,5 +1,14 @@
+import type { Metadata } from "next";
+
 import { FirebaseWorshipTopItems } from "@/components/search/firebase-worship-top-items-server";
+import { buildNoIndexFollowMetadata } from "@/lib/seo";
+
 import { MobileSearch } from "./_components/mobile-search";
+
+export const metadata: Metadata = buildNoIndexFollowMetadata(
+  "Search",
+  "Search FaithSouls worship songs, sermons, and articles."
+);
 
 export default function SearchPage() {
   return (

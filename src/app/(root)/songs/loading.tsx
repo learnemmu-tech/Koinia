@@ -1,5 +1,5 @@
-import { ContentAreaLoading } from "@/components/content-area-loading";
+import { CatalogRouteLoading } from "@/components/worship/catalog-route-loading";
 
 export default function SongsLoading() {
-  return <ContentAreaLoading />;
+  return <CatalogRouteLoading ns="songs" headingId="songs-heading" />;
 }

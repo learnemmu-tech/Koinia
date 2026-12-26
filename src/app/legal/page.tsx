@@ -13,6 +13,14 @@ export const metadata: Metadata = {
     "FaithSouls Terms of Service, Privacy Policy, billing, donations, security, and related documents.",
   alternates: { canonical: `${MARKETING_ORIGIN}/legal` },
   robots: { index: true, follow: true },
+  openGraph: {
+    title: "Legal Center",
+    description:
+      "FaithSouls Terms of Service, Privacy Policy, billing, donations, security, and related documents.",
+    url: `${MARKETING_ORIGIN}/legal`,
+    siteName: "FaithSouls",
+    type: "website",
+  },
 };
 
 export default function LegalCenterPage() {

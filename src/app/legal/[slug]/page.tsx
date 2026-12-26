@@ -27,11 +27,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const document = resolveReadableDocument(slug, published);
   if (!document || !isLegalDocumentSlug(slug)) return { title: "Legal" };
   const presentation = LEGAL_PRESENTATION[slug];
+  const canonical = `${MARKETING_ORIGIN}${legalDocumentPath(slug)}`;
+  const description = presentation.summary ?? document.summary;
   return {
     title: presentation.title,
-    description: presentation.summary ?? document.summary,
+    description,
     robots: legalDocumentRobots(document.publication),
-    alternates: { canonical: `${MARKETING_ORIGIN}${legalDocumentPath(slug)}` },
+    alternates: { canonical },
+    openGraph: {
+      title: presentation.title,
+      description,
+      url: canonical,
+      siteName: "FaithSouls",
+      type: "website",
+    },
   };
 }
 

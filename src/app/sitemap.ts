@@ -4,6 +4,9 @@ import { headers } from "next/headers";
 import { PUBLIC_PLATFORM_CONTENT_QUERY } from "@/lib/content/content-scope";
 import { getActiveDonationCampaignsCached } from "@/lib/cached-donation-data";
 import { getPublishedEventsGroupedCached } from "@/lib/cached-event-data";
+import { getApprovedPrayerRequestsCached } from "@/lib/cached-prayer-data";
+import { getPublishedShortsCached } from "@/lib/cached-shorts-data";
+import { getPublishedChurchVideosCached } from "@/lib/cached-videos-data";
 import {
   getPublishedArticlesCached,
   getPublishedSermonsCached,
@@ -60,6 +63,22 @@ function uniqueEntries(entries: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
   return unique;
 }
 
+function catalogIndexEntry(
+  path: string,
+  hasPublicContent: boolean
+): MetadataRoute.Sitemap {
+  if (!hasPublicContent) return [];
+  const config = STATIC_SITEMAP_PATHS.find((entry) => entry.path === path);
+  if (!config) return [];
+  return [
+    {
+      url: sitemapUrl(config.path),
+      changeFrequency: config.changeFrequency,
+      priority: config.priority,
+    },
+  ];
+}
+
 async function publishedLegalEntries(): Promise<MetadataRoute.Sitemap> {
   const published = await Promise.all(
     LEGAL_DOCUMENT_SLUGS.map(async (slug) => {
@@ -86,19 +105,32 @@ async function publishedLegalEntries(): Promise<MetadataRoute.Sitemap> {
 }
 
 async function platformSitemap(): Promise<MetadataRoute.Sitemap> {
-  const [songs, sermons, articles, eventsGrouped, campaigns, books, legalEntries] =
-    await Promise.all([
-      getPublishedSongsCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
-      getPublishedSermonsCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
-      getPublishedArticlesCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
-      getPublishedEventsGroupedCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => ({
-        upcoming: [],
-        past: [],
-      })),
-      getActiveDonationCampaignsCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
-      listPublishedCatalogBooks().catch(() => []),
-      publishedLegalEntries().catch(() => []),
-    ]);
+  const [
+    songs,
+    sermons,
+    articles,
+    eventsGrouped,
+    campaigns,
+    books,
+    videos,
+    shorts,
+    prayers,
+    legalEntries,
+  ] = await Promise.all([
+    getPublishedSongsCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
+    getPublishedSermonsCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
+    getPublishedArticlesCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
+    getPublishedEventsGroupedCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => ({
+      upcoming: [],
+      past: [],
+    })),
+    getActiveDonationCampaignsCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
+    listPublishedCatalogBooks().catch(() => []),
+    getPublishedChurchVideosCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
+    getPublishedShortsCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
+    getApprovedPrayerRequestsCached(PUBLIC_PLATFORM_CONTENT_QUERY).catch(() => []),
+    publishedLegalEntries().catch(() => []),
+  ]);
 
   const marketingEntries: MetadataRoute.Sitemap = MARKETING_PUBLIC_PATHS.map((path) => ({
     url: sitemapUrl(path),
@@ -106,13 +138,19 @@ async function platformSitemap(): Promise<MetadataRoute.Sitemap> {
     priority: path === "/" ? 1 : 0.8,
   }));
 
-  const staticEntries: MetadataRoute.Sitemap = STATIC_SITEMAP_PATHS.map(
-    ({ path, priority, changeFrequency }) => ({
-      url: sitemapUrl(path),
-      changeFrequency,
-      priority,
-    })
-  );
+  const publicBooks = books.filter((book) => book.visibility === "public");
+  const allEvents = [...eventsGrouped.upcoming, ...eventsGrouped.past];
+
+  const catalogEntries: MetadataRoute.Sitemap = [
+    ...catalogIndexEntry("/songs", songs.length > 0),
+    ...catalogIndexEntry("/sermons", sermons.length > 0),
+    ...catalogIndexEntry("/articles", articles.length > 0),
+    ...catalogIndexEntry("/books", publicBooks.length > 0),
+    ...catalogIndexEntry("/videos", videos.length > 0 || shorts.length > 0),
+    ...catalogIndexEntry("/prayer-requests", prayers.length > 0),
+    ...catalogIndexEntry("/events", allEvents.length > 0),
+    ...catalogIndexEntry("/donations", campaigns.length > 0),
+  ];
 
   const songEntries: MetadataRoute.Sitemap = songs.map((song) => ({
     url: sitemapUrl(`/songs/${encodeURIComponent(song.id)}`),
@@ -135,7 +173,6 @@ async function platformSitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  const allEvents = [...eventsGrouped.upcoming, ...eventsGrouped.past];
   const eventEntries: MetadataRoute.Sitemap = allEvents.map((event) => ({
     url: sitemapUrl(`/events/${encodeURIComponent(event.id)}`),
     lastModified: reliableDate(event.updatedAt),
@@ -150,18 +187,16 @@ async function platformSitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  const bookEntries: MetadataRoute.Sitemap = books
-    .filter((book) => book.visibility === "public")
-    .map((book) => ({
-      url: sitemapUrl(`/books/${encodeURIComponent(book.id)}`),
-      lastModified: reliableDate(book.updatedAt),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    }));
+  const bookEntries: MetadataRoute.Sitemap = publicBooks.map((book) => ({
+    url: sitemapUrl(`/books/${encodeURIComponent(book.id)}`),
+    lastModified: reliableDate(book.updatedAt),
+    changeFrequency: "weekly",
+    priority: 0.7,
+  }));
 
   return uniqueEntries([
     ...marketingEntries,
-    ...staticEntries,
+    ...catalogEntries,
     ...songEntries,
     ...sermonEntries,
     ...articleEntries,

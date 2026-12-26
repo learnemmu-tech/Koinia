@@ -182,11 +182,24 @@ test("sitemap contains intended canonical public URLs only", () => {
   assert.equal(sitemap.includes("/signin"), false);
   assert.equal(sitemap.includes("/lander"), false);
   assert.equal(sitemap.includes('reviewStatus === "published"'), true);
+  assert.equal(sitemap.includes("/search"), false);
+  assert.equal(sitemap.includes("/donations/success"), false);
+  assert.equal(sitemap.includes("catalogIndexEntry"), true);
+  assert.equal(sitemap.includes("songs.length > 0"), true);
 });
 
 test("noindex pages are excluded from the sitemap", () => {
   const sitemap = read("src/app/sitemap.ts");
-  for (const path of ["/dashboard", "/super-admin", "/signin", "/onboarding", "/settings"]) {
+  for (const path of [
+    "/dashboard",
+    "/super-admin",
+    "/signin",
+    "/signup",
+    "/onboarding",
+    "/settings",
+    "/search",
+    "/donations/success",
+  ]) {
     assert.equal(sitemap.includes(path), false, path);
   }
 });
@@ -230,6 +243,49 @@ test("chosen /lander strategy does not keep a parking-page canonical", () => {
   const notFound = read("src/app/not-found.tsx");
   assert.equal(notFound.includes("canonical: null"), true);
   assert.equal(notFound.includes("index: false"), true);
+});
+
+test("root layout does not publish a homepage canonical for every route", () => {
+  const layout = read("src/app/layout.tsx");
+  assert.equal(layout.includes("canonical: canonicalPublicOrigin()"), false);
+  assert.equal(layout.includes("url: canonicalPublicOrigin()"), false);
+  assert.equal(layout.includes("metadataBase: new URL(canonicalPublicOrigin())"), true);
+});
+
+test("search and donation receipt pages are noindex without a homepage canonical", () => {
+  const search = read("src/app/(root)/search/page.tsx");
+  const success = read("src/app/(root)/donations/success/page.tsx");
+  const seo = read("src/lib/seo.ts");
+  assert.equal(search.includes("buildNoIndexFollowMetadata"), true);
+  assert.equal(success.includes("buildNoIndexFollowMetadata"), true);
+  assert.equal(seo.includes("index: false, follow: true"), true);
+  assert.equal(seo.includes("canonical: null"), true);
+});
+
+test("legal document Open Graph URLs use the document canonical", () => {
+  const page = read("src/app/legal/[slug]/page.tsx");
+  assert.equal(page.includes("url: canonical"), true);
+  assert.equal(page.includes("alternates: { canonical }"), true);
+});
+
+test("catalogue loading routes keep introductory headings", () => {
+  for (const file of [
+    "src/app/(root)/songs/loading.tsx",
+    "src/app/(root)/sermons/loading.tsx",
+    "src/app/(root)/articles/loading.tsx",
+    "src/app/(root)/books/loading.tsx",
+    "src/app/(root)/events/loading.tsx",
+    "src/app/(root)/donations/(catalog)/loading.tsx",
+    "src/app/(root)/prayer-requests/(wall)/loading.tsx",
+  ]) {
+    assert.equal(read(file).includes("CatalogRouteLoading"), true, file);
+  }
+});
+
+test("anonymous platform prayer requests use the public content query", () => {
+  const page = read("src/app/(root)/prayer-requests/(wall)/page.tsx");
+  assert.equal(page.includes("tenantOnly"), false);
+  assert.equal(page.includes("resolvePageContentQuery()"), true);
 });
 
 test("Razorpay-related integrations are not broken by the lander redirect", () => {

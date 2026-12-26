@@ -21,10 +21,23 @@ export function useApprovedPrayerRequests(
   const churchId = scope.churchId?.trim() ?? "";
   const pageSize = maxItems ?? DEFAULT_LIST_LIMIT;
 
+  const canClientSync = Boolean(churchId);
+
   const result = useInfiniteQuery({
     queryKey: ["approved-prayers", churchId, maxItems],
-    enabled: Boolean(churchId),
+    enabled: canClientSync,
     initialPageParam: 0,
+    initialData: {
+      pages: [
+        {
+          items: initialData,
+          hasMore: maxItems ? false : initialData.length >= pageSize,
+        },
+      ],
+      pageParams: [0],
+    },
+    initialDataUpdatedAt: Date.now(),
+    refetchOnMount: false,
     queryFn: async ({ pageParam }) => {
       const page = await fetchTenantContentPage<FirebasePrayerRequest>({
         collection: "prayerRequests",
@@ -52,7 +65,10 @@ export function useApprovedPrayerRequests(
 
   return {
     requests,
-    loading: scope.isLoading || result.isLoading,
+    loading:
+      canClientSync &&
+      (scope.isLoading || result.isLoading) &&
+      requests.length === 0,
     loadMore: result.fetchNextPage,
     hasMore: Boolean(result.hasNextPage),
     loadingMore: result.isFetchingNextPage,
