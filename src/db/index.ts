@@ -5,7 +5,11 @@ import { Pool } from "pg";
 
 import { env } from "@/lib/env";
 
-import { neonConnectionConfig, serverlessPgPoolMax } from "./neon-connection";
+import {
+  connectionConfigHost,
+  neonConnectionConfig,
+  serverlessPgPoolMax,
+} from "./neon-connection";
 import * as schema from "./schema";
 
 const POOL_KEY = "rds-ca-bundle-v1";
@@ -24,9 +28,7 @@ export function getPool(): Pool {
   }
 
   const connection = neonConnectionConfig(env.DATABASE_URL);
-  const vercelMax = serverlessPgPoolMax(
-    "host" in connection ? connection.host : undefined
-  );
+  const vercelMax = serverlessPgPoolMax(connectionConfigHost(connection));
   const pool = new Pool({
     ...connection,
     // Keep serverless pools small. A single client serialized layout + page

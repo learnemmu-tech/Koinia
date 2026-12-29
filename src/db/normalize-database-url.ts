@@ -7,6 +7,8 @@
  * compute connection per client and amplify fan-out latency under concurrent
  * Next.js API routes.
  */
+const NEON_HOST = /@ep-[a-z0-9-]+(?:\.[a-z0-9-]+)*\.neon\.tech(?=[:/?]|$)/i;
+
 export function normalizeDatabaseUrl(connectionString: string): string {
   let url = connectionString.replace(
     /([?&])sslmode=(prefer|require|verify-ca)(?=&|$)/i,
@@ -21,6 +23,11 @@ export function normalizeDatabaseUrl(connectionString: string): string {
       return `${userHost}-pooler${rest}`;
     }
   );
+
+  // Neon requires TLS. Add verified TLS when the URL omitted sslmode.
+  if (NEON_HOST.test(url) && !/[?&]sslmode=/i.test(url)) {
+    url += url.includes("?") ? "&sslmode=verify-full" : "?sslmode=verify-full";
+  }
 
   return url;
 }

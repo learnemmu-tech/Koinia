@@ -26,6 +26,28 @@ function neonHostname(connectionString: string): string | null {
   return connectionString.match(NEON_HOST)?.groups?.host ?? null;
 }
 
+function databaseHostname(connectionString: string): string | null {
+  try {
+    return new URL(connectionString).hostname || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Production runtime TLS is AWS RDS only. Preview Neon hosts must not load the RDS CA. */
+export function isRdsDatabaseHost(host: string | undefined | null): boolean {
+  if (!host) return false;
+  return host.trim().toLowerCase().endsWith(".rds.amazonaws.com");
+}
+
+export function connectionConfigHost(
+  config: NeonConnectionConfig
+): string | undefined {
+  if (config.host) return config.host;
+  if (!config.connectionString) return undefined;
+  return databaseHostname(config.connectionString) ?? undefined;
+}
+
 /** Neon/RDS pooler hosts share backends; node-pg can use a few clients per isolate. */
 export function isPooledDatabaseHost(host: string | undefined | null): boolean {
   if (!host) return false;
@@ -47,15 +69,17 @@ export function neonConnectionConfig(
 ): NeonConnectionConfig {
   const normalized = normalizeDatabaseUrl(connectionString);
 
-  // Production AWS RDS configuration.
-  if (process.env.VERCEL) {
-    const ca = readRdsCaBundle();
-    const parsed = parse(normalized);
+  const parsed = parse(normalized);
+  const host = parsed.host ?? databaseHostname(normalized);
 
+  // Vercel Production AWS RDS configuration. Preview is also a Vercel
+  // deployment, so RDS TLS is applied only when the host is actually RDS.
+  if (process.env.VERCEL && isRdsDatabaseHost(host)) {
     if (!parsed.host) {
       throw new Error("Database hostname is missing.");
     }
 
+    const ca = readRdsCaBundle();
     return {
       host: parsed.host,
       port: parsed.port ? Number(parsed.port) : 5432,
@@ -70,7 +94,8 @@ export function neonConnectionConfig(
     };
   }
 
-  // Local development configuration.
+  // Local development and Vercel Preview Neon configuration.
+  // node-postgres honours sslmode=verify-full from the normalized URL.
   const hostname = neonHostname(normalized);
 
   if (!hostname) {
