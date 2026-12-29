@@ -10,14 +10,14 @@ import { QUERY_GC_TIME, QUERY_STALE_TIME } from "@/lib/react-query-config";
 
 export function useUserDonations() {
   const { authUser } = useFirebaseAuth();
-  const donorEmail = authUser?.email?.trim() ?? "";
+  const signedIn = Boolean(authUser?.email?.trim());
 
   const { data: donations = [], isLoading } = useQuery({
-    queryKey: ["user-donations", donorEmail],
-    enabled: Boolean(donorEmail),
+    queryKey: ["user-donations", authUser?.uid ?? ""],
+    enabled: signedIn,
     staleTime: QUERY_STALE_TIME,
     gcTime: QUERY_GC_TIME,
-    queryFn: () => getDonationsByEmail(donorEmail),
+    queryFn: () => getDonationsByEmail(),
   });
 
   const completedDonations = donations.filter(

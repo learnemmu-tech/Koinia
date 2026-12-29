@@ -5,9 +5,12 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { donationCampaigns } from "@/db/schema";
 import { churches } from "@/db/schema/tenants";
-import { mapDonationCampaign } from "@/lib/postgres/mappers";
+import { mapPublicDonationCampaign } from "@/lib/postgres/mappers";
 import { isPostgresUuid } from "@/lib/postgres/uuid";
 import type { FirebaseDonationCampaign } from "@/types/firebase-donation";
+import { toPublicDonationCampaign } from "@/lib/donations/public-campaign-dto";
+
+export { toPublicDonationCampaign };
 
 export type PublicDonationChurchBrand = {
   name: string;
@@ -42,7 +45,7 @@ export async function getPublicActiveDonationCampaign(
   if (!row || row.status !== "active") return null;
   if (!campaignIsInPublicWindow(row.startsAt, row.endsAt)) return null;
 
-  const campaign = mapDonationCampaign(row);
+  const campaign = mapPublicDonationCampaign(row);
   if (!row.churchId) {
     return { campaign, church: null };
   }

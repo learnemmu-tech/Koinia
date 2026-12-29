@@ -181,6 +181,10 @@ test("public campaign sharing and church-direct totals stay inside ebenezer_test
 
   const published = await getPublicActiveDonationCampaign(campaignId);
   assert.equal(published?.campaign.id, campaignId);
+  assert.equal(published?.campaign.churchId, undefined);
+  assert.equal(published?.campaign.organizationId, undefined);
+  assert.equal(published?.campaign.branchId, undefined);
+  assert.equal(published?.campaign.churchDirect, true);
   assert.equal(published?.church?.name, `share-a-${stamp}`);
   assert.equal(await getPublicActiveDonationCampaign(inactiveId), null);
   assert.equal(
@@ -201,6 +205,8 @@ test("public campaign sharing and church-direct totals stay inside ebenezer_test
   const paymentDetails = await publicBankPaymentDetails(campaignId);
   assert.equal(paymentDetails?.accountNumber, "123456789012");
   assert.equal(JSON.stringify(paymentDetails).includes("accountNumberCiphertext"), false);
+  assert.equal(JSON.stringify(paymentDetails).includes(churchA), false);
+  assert.equal("bankRevealToken" in methods, false);
   assert.equal(await publicBankPaymentDetails(otherCampaignId), null);
   assert.equal(
     methods.methods.some((method) => method.method === "upi_qr"),

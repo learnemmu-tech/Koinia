@@ -347,6 +347,7 @@ export function mapDonationCampaign(row: DonationCampaignRow): FirebaseDonationC
     churchId: row.churchId ?? "",
     organizationId: row.organizationId ?? undefined,
     branchId: row.churchId ?? undefined,
+    churchDirect: Boolean(row.churchId),
     title: row.title,
     description: row.description,
     bannerImage: optionalText(row.bannerImage),
@@ -356,6 +357,27 @@ export function mapDonationCampaign(row: DonationCampaignRow): FirebaseDonationC
     status: row.status,
     createdAt: toMillis(row.createdAt),
     updatedAt: toMillis(row.updatedAt),
+  };
+}
+
+/** Public donor DTO: branding and campaign fields only. Internal tenant IDs stay off the client. */
+export function mapPublicDonationCampaign(
+  row: DonationCampaignRow
+): FirebaseDonationCampaign {
+  const campaign = mapDonationCampaign(row);
+  return {
+    id: campaign.id,
+    contentScope: campaign.contentScope,
+    churchDirect: campaign.churchDirect,
+    title: campaign.title,
+    description: campaign.description,
+    bannerImage: campaign.bannerImage,
+    targetAmount: campaign.targetAmount,
+    currentAmount: campaign.currentAmount,
+    currency: campaign.currency,
+    status: campaign.status,
+    createdAt: campaign.createdAt,
+    updatedAt: campaign.updatedAt,
   };
 }
 

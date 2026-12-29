@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
 import { DonationCampaignDetailClient } from "@/components/donations/donation-campaign-detail-client";
+import { toPublicDonationCampaign } from "@/lib/donations/public-campaign-dto";
 import { churchWebsitePath } from "@/lib/templates/paths";
 import type { ChurchWebsiteViewModel, TemplatePages } from "@/lib/templates/types";
 import type { FirebaseArticle } from "@/types/firebase-article";
@@ -193,7 +194,7 @@ export const signaturePages: TemplatePages = {
   }) => (
     <DonationCampaignDetailClient
       campaignId={item.id}
-      initialCampaign={item}
+      initialCampaign={toPublicDonationCampaign(item)}
       church={{ name: model.church.name, logoUrl: model.church.logoUrl }}
       listHref={churchWebsitePath(model.church.slug, "/give")}
       clientSync={false}

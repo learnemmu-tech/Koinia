@@ -25,6 +25,7 @@ const SAFE_ERRORS = new Set([
   "This campaign is not accepting donations.",
   "That receiving method is not available.",
   "This submission key was already used.",
+  "This payment reference was already submitted for this church.",
   "Could not record the donation.",
 ]);
 

@@ -158,6 +158,10 @@ export const donations = pgTable(
       table.verificationStatus,
       table.createdAt
     ),
+    index("donations_church_payment_reference_idx").on(
+      table.churchId,
+      table.paymentReference
+    ),
   ]
 );
 

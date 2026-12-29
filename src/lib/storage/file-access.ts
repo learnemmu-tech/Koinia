@@ -25,6 +25,7 @@ import { canViewShort, getShortById, userCanManageShortRecord } from "@/lib/post
 import { getStorageObjectKeyFromUrl } from "@/lib/storage/object-storage";
 import {
   parseShortObjectKey,
+  profileObjectReadAllowed,
   publicFileAllowed,
 } from "@/lib/storage/stored-object-rules";
 
@@ -286,14 +287,8 @@ async function authorizeLegacyObject(
     return churchMemberCanRead(request, row.churchId);
   }
 
-  const profileRows = await db
-    .select({ photoUrl: users.photoUrl })
-    .from(users)
-    .where(like(users.photoUrl, needle))
-    .limit(8);
-  if (profileRows.some((row) => urlReferencesKey(row.photoUrl, objectKey))) {
-    return true;
-  }
+  const profileDecision = await authorizeProfileObject(request, objectKey);
+  if (profileDecision != null) return profileDecision;
 
   const onboarding = /^onboarding\/([a-zA-Z0-9_-]+)\//.exec(objectKey);
   if (onboarding?.[1]) {
@@ -304,12 +299,37 @@ async function authorizeLegacyObject(
   return false;
 }
 
+async function authorizeProfileObject(
+  request: Request,
+  objectKey: string
+): Promise<boolean | null> {
+  if (!objectKey.startsWith("profiles/")) return null;
+  const needle = `%${escapeLike(objectKey)}%`;
+  const profileRows = await db
+    .select({ photoUrl: users.photoUrl })
+    .from(users)
+    .where(like(users.photoUrl, needle))
+    .limit(8);
+  const isCurrentProfilePhoto = profileRows.some((row) =>
+    urlReferencesKey(row.photoUrl, objectKey)
+  );
+  const viewer = await viewerFromRequest(request);
+  return profileObjectReadAllowed({
+    objectKey,
+    isCurrentProfilePhoto,
+    viewerUid: viewer?.uid ?? null,
+  });
+}
+
 export async function authorizeStorageFileRead(
   request: Request,
   objectKey: string
 ): Promise<boolean> {
   const shortDecision = await authorizeShortObject(request, objectKey);
   if (shortDecision != null) return shortDecision;
+
+  const profileDecision = await authorizeProfileObject(request, objectKey);
+  if (profileDecision != null) return profileDecision;
 
   const [row] = await db
     .select({

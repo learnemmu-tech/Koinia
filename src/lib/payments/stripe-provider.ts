@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 
+import { GATEWAY_DONATIONS_DISABLED_MESSAGE } from "@/lib/donations/razorpay-donation-policy";
 import type { DonationCurrency } from "@/types/firebase-donation";
 
 import type {
@@ -15,14 +16,6 @@ function getStripeSecretKey(): string | null {
 
 function getStripeWebhookSecret(): string | null {
   return process.env.STRIPE_WEBHOOK_SECRET?.trim() || null;
-}
-
-function toStripeAmount(amount: number, currency: DonationCurrency): number {
-  const zeroDecimalCurrencies = new Set(["jpy"]);
-  if (zeroDecimalCurrencies.has(currency.toLowerCase())) {
-    return Math.round(amount);
-  }
-  return Math.round(amount * 100);
 }
 
 export class StripePaymentProvider implements PaymentProvider {
@@ -43,45 +36,8 @@ export class StripePaymentProvider implements PaymentProvider {
   async createCheckoutSession(
     params: CreateCheckoutParams
   ): Promise<CheckoutSessionResult> {
-    const stripe = this.getClient();
-    const displayName = params.isAnonymous ? "Anonymous Donor" : params.donorName;
-
-    const session = await stripe.checkout.sessions.create({
-      mode: "payment",
-      customer_email: params.donorEmail,
-      line_items: [
-        {
-          quantity: 1,
-          price_data: {
-            currency: params.currency.toLowerCase(),
-            unit_amount: toStripeAmount(params.amount, params.currency),
-            product_data: {
-              name: params.campaignTitle,
-              description: `Donation to ${params.campaignTitle}`,
-            },
-          },
-        },
-      ],
-      success_url: `${params.successUrl}?donationId=${encodeURIComponent(params.donationId)}&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: params.cancelUrl,
-      metadata: {
-        donationId: params.donationId,
-        campaignId: params.campaignId,
-        donorName: displayName,
-        isAnonymous: params.isAnonymous ? "true" : "false",
-      },
-    });
-
-    if (!session.url) {
-      throw new Error("Stripe did not return a checkout URL.");
-    }
-
-    return {
-      provider: "stripe",
-      sessionId: session.id,
-      checkoutUrl: session.url,
-      publicKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim(),
-    };
+    void params;
+    throw new Error(GATEWAY_DONATIONS_DISABLED_MESSAGE);
   }
 
   async verifyWebhook(

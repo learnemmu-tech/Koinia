@@ -22,9 +22,11 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export type FirebaseDonationCampaign = {
   id: string;
   contentScope?: "organization" | "platform_public";
-  churchId: string;
+  churchId?: string;
   organizationId?: string;
   branchId?: string | null;
+  /** True when donors pay this church directly. Public DTOs use this instead of internal IDs. */
+  churchDirect?: boolean;
   title: string;
   description: string;
   bannerImage?: string;
@@ -38,12 +40,12 @@ export type FirebaseDonationCampaign = {
 
 export type FirebaseDonation = {
   id: string;
-  churchId: string;
+  churchId?: string;
   organizationId?: string;
   branchId?: string | null;
   campaignId: string;
   donorName: string;
-  donorEmail: string;
+  donorEmail?: string;
   amount: number;
   currency: DonationCurrency;
   paymentStatus: PaymentStatus;

@@ -11,17 +11,26 @@ function clientIp(request: Request): string {
   );
 }
 
+function noStore(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store",
+    },
+  });
+}
+
 export async function GET(request: Request) {
   const rate = await rateLimitDonationCheckout(clientIp(request));
   if (!rate.allowed) {
-    return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+    return noStore({ error: "Too many requests." }, 429);
   }
   const campaignId = new URL(request.url).searchParams.get("campaignId")?.trim();
   if (!campaignId) {
-    return NextResponse.json({ error: "Campaign is required." }, { status: 400 });
+    return noStore({ error: "Campaign is required." }, 400);
   }
   const payload = await publicCampaignMethods(campaignId);
-  return NextResponse.json({
+  return noStore({
     methods: payload.methods,
     donorAcknowledgement: payload.donorAcknowledgement,
     recipient: "church",

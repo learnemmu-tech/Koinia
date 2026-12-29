@@ -120,6 +120,11 @@ export function ChurchDonationReview({ churchId }: { churchId: string }) {
                     Intended ₹{intendedAmount} · Submitted ₹{row.amount}
                   </span>
                 ) : null}
+                {row.duplicateReference ? (
+                  <span className="block text-amber-700">
+                    Duplicate UTR / payment reference for this church. Do not verify until the bank record is checked.
+                  </span>
+                ) : null}
                 {reference ? (
                   <span className="flex flex-wrap items-center gap-2">
                     <span>

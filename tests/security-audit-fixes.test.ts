@@ -39,13 +39,13 @@ test("favorite writes and reads bind to the Clerk session, not a client userId",
   assert.doesNotMatch(context, /removeFavorite\(user\.uid/);
 });
 
-test("Razorpay client verify is rate-limited and refuses non-pending donations", () => {
+test("Razorpay donation verify is rate-limited and cannot settle donations", () => {
   const route = src("app/api/donations/verify-razorpay/route.ts");
   assert.match(route, /rateLimitPaymentVerify/);
   assert.match(route, /status: 429/);
-  assert.match(route, /paymentStatus === "completed"/);
-  assert.match(route, /paymentStatus !== "pending"/);
-  assert.match(route, /verifyRazorpaySignature/);
+  assert.match(route, /GATEWAY_DONATIONS_DISABLED_MESSAGE/);
+  assert.match(route, /status: 409/);
+  assert.doesNotMatch(route, /completeDonationPayment/);
 });
 
 test("payment provider prefers Razorpay when PAYMENT_PROVIDER is unset", () => {

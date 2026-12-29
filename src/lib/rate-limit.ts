@@ -118,6 +118,20 @@ export async function rateLimitShepherdRequest(
   );
 }
 
+/** Full church bank details for an anonymous donor completing a transfer. */
+export async function rateLimitDonationPaymentDetails(
+  identifier: string,
+  limit = 20,
+  windowMs = 60 * 60 * 1000
+): Promise<{ allowed: boolean; retryAfterMs?: number }> {
+  return rateLimitByKey(
+    `donation-payment-details:${identifier}`,
+    "fch-donation-payment-details",
+    limit,
+    windowMs
+  );
+}
+
 /** Public donation checkout — abuse / card-testing protection. */
 export async function rateLimitDonationCheckout(
   identifier: string,

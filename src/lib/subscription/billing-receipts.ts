@@ -81,6 +81,8 @@ export async function recordPaidRazorpayInvoices({
     if (!paymentId) continue;
     if (typeof invoice.amount !== "number" || !invoice.currency) continue;
     const paidAt = mapRazorpayPeriodDate(invoice.paid_at) ?? new Date();
+    const invoicePeriodStart = mapRazorpayPeriodDate(invoice.billing_start);
+    const invoicePeriodEnd = mapRazorpayPeriodDate(invoice.billing_end);
     const method = await paymentMethodSummary(paymentId);
     try {
       await db
@@ -100,8 +102,8 @@ export async function recordPaidRazorpayInvoices({
           status: "paid",
           paidAt,
           planId: planId ?? undefined,
-          periodStart,
-          periodEnd,
+          periodStart: invoicePeriodStart ?? periodStart,
+          periodEnd: invoicePeriodEnd ?? periodEnd,
           customerName:
             invoice.customer_details?.name?.trim() || organization?.name || null,
           customerEmail: invoice.customer_details?.email?.trim() || null,
@@ -111,6 +113,38 @@ export async function recordPaidRazorpayInvoices({
         .onConflictDoNothing({
           target: [billingReceipts.provider, billingReceipts.providerPaymentId],
         });
+      if (invoicePeriodStart || invoicePeriodEnd) {
+        const [existing] = await db
+          .select({
+            id: billingReceipts.id,
+            periodStart: billingReceipts.periodStart,
+            periodEnd: billingReceipts.periodEnd,
+          })
+          .from(billingReceipts)
+          .where(
+            and(
+              eq(billingReceipts.provider, "razorpay"),
+              eq(billingReceipts.providerPaymentId, paymentId),
+              eq(billingReceipts.organizationId, organizationId)
+            )
+          )
+          .limit(1);
+        if (existing && (!existing.periodStart || !existing.periodEnd)) {
+          await db
+            .update(billingReceipts)
+            .set({
+              periodStart: existing.periodStart ?? invoicePeriodStart ?? null,
+              periodEnd: existing.periodEnd ?? invoicePeriodEnd ?? null,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(billingReceipts.id, existing.id),
+                eq(billingReceipts.organizationId, organizationId)
+              )
+            );
+        }
+      }
     } catch (error) {
       console.error("[billing receipt] insert failed", {
         organizationId,

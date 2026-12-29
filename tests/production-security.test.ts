@@ -1,7 +1,38 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+
+function loadEnv(path: string, override: boolean) {
+  if (!existsSync(path)) return;
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let value = trimmed.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (override || process.env[key] === undefined) process.env[key] = value;
+  }
+}
+
+loadEnv(".env", false);
+loadEnv(".env.local", true);
+
+async function closePool() {
+  try {
+    const { getPool } = await import("../src/db/index.ts");
+    await getPool().end().catch(() => undefined);
+  } catch {
+    // Pool may not have opened.
+  }
+}
 
 import { mayLikeContent } from "../src/lib/security/like-access.ts";
 import {
@@ -117,17 +148,92 @@ test("mutating API routes declare an auth boundary", () => {
     "verifyRazorpayWebhookSignature",
     "verifyResendWebhookRequest",
     "PUBLIC_MUTATION",
-    "NODE_ENV === \"production\"",
   ];
+  const publicMutations = new Set([
+    "src/app/api/church-site/contact/route.ts",
+    "src/app/api/contact/route.ts",
+    "src/app/api/donations/checkout/route.ts",
+    "src/app/api/donations/submit/route.ts",
+    "src/app/api/donations/verify-razorpay/route.ts",
+    "src/app/api/webhooks/razorpay/route.ts",
+    "src/app/api/webhooks/stripe/route.ts",
+  ]);
   const missing: string[] = [];
+  const undeclaredPublic: string[] = [];
   for (const file of walk(join(root, "src", "app", "api"))) {
     const source = readFileSync(file, "utf8");
     if (!/export async function (POST|PUT|PATCH|DELETE)/.test(source)) continue;
+    const relative = file.replace(root, "").replaceAll("\\", "/").replace(/^\//, "");
     if (!markers.some((marker) => source.includes(marker))) {
-      missing.push(file.replace(root, ""));
+      missing.push(relative);
+    }
+    if (source.includes("PUBLIC_MUTATION") && !publicMutations.has(relative)) {
+      undeclaredPublic.push(relative);
+    }
+    if (publicMutations.has(relative) && !source.includes("PUBLIC_MUTATION")) {
+      missing.push(relative);
     }
   }
   assert.deepEqual(missing, []);
+  assert.deepEqual(undeclaredPublic, []);
+});
+
+test("webhook and cron handlers reject missing credentials", async (t) => {
+  t.after(closePool);
+  process.env.RAZORPAY_WEBHOOK_SECRET = "test-razorpay-webhook-secret";
+  process.env.STRIPE_WEBHOOK_SECRET = "whsec_test_stripe_secret";
+  process.env.RESEND_WEBHOOK_SECRET = "whsec_dGVzdC1yZXNlbmQtc2VjcmV0";
+  process.env.CRON_SECRET = "test-cron-secret";
+
+  const { POST: razorpayPost } = await import("../src/app/api/webhooks/razorpay/route.ts");
+  const { POST: stripePost } = await import("../src/app/api/webhooks/stripe/route.ts");
+  const { POST: resendPost } = await import("../src/app/api/webhooks/resend/route.ts");
+  const { GET: cronObjects } = await import("../src/app/api/cron/stored-objects/route.ts");
+  const { GET: cronTrial } = await import("../src/app/api/cron/trial-lifecycle/route.ts");
+
+  const razorpayMissing = await razorpayPost(
+    new Request("http://localhost/api/webhooks/razorpay", {
+      method: "POST",
+      body: "{}",
+    })
+  );
+  assert.equal(razorpayMissing.status, 400);
+
+  const razorpayInvalid = await razorpayPost(
+    new Request("http://localhost/api/webhooks/razorpay", {
+      method: "POST",
+      headers: { "x-razorpay-signature": "00" },
+      body: "{}",
+    })
+  );
+  assert.equal(razorpayInvalid.status, 400);
+
+  const stripeMissing = await stripePost(
+    new Request("http://localhost/api/webhooks/stripe", {
+      method: "POST",
+      body: "{}",
+    })
+  );
+  assert.equal(stripeMissing.status, 400);
+
+  const resendInvalid = await resendPost(
+    new Request("http://localhost/api/webhooks/resend", {
+      method: "POST",
+      body: "{}",
+    })
+  );
+  assert.equal(resendInvalid.status, 400);
+
+  const cronMissing = await cronObjects(
+    new Request("http://localhost/api/cron/stored-objects")
+  );
+  assert.equal(cronMissing.status, 401);
+  const cronWrong = await cronTrial(
+    new Request("http://localhost/api/cron/trial-lifecycle", {
+      headers: { authorization: "Bearer wrong-secret" },
+    })
+  );
+  assert.equal(cronWrong.status, 401);
 });
 
 test("open graph route fetches caller images only from allowlisted hosts", () => {

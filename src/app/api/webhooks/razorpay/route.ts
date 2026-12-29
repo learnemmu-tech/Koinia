@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { createHash } from "crypto";
 
-import { completeDonationPayment } from "@/lib/donation-server";
 import {
   parseRazorpaySubscriptionEvent,
   verifyRazorpayWebhookSignature,
 } from "@/lib/payments/razorpay-subscriptions";
-import { getPaymentProvider } from "@/lib/payments";
+import {
+  isRazorpayAdjustmentEvent,
+  parseRazorpayAdjustmentEvent,
+} from "@/lib/subscription/razorpay-refund-policy";
+import { applyRazorpayRefundOrDisputeEvent } from "@/lib/subscription/razorpay-refund-server";
 import {
   applyRazorpaySubscriptionEvent,
   failSubscriptionCheckoutByProviderId,
@@ -94,6 +97,29 @@ export async function POST(request: Request) {
         return NextResponse.json({ received: true });
       }
     }
+    if (isRazorpayAdjustmentEvent(subscriptionEvent.event)) {
+      const adjustment = parseRazorpayAdjustmentEvent(payload);
+      const paymentId =
+        adjustment.payload?.payment?.entity?.id?.trim() ||
+        adjustment.payload?.refund?.entity?.payment_id?.trim() ||
+        adjustment.payload?.dispute?.entity?.payment_id?.trim() ||
+        "";
+      const eventId =
+        adjustment.id ??
+        subscriptionEvent.id ??
+        createHash("sha256").update(payload).digest("hex");
+      await processClaimedRazorpayWebhookEvent(
+        {
+          eventId,
+          eventType: adjustment.event,
+          subscriptionId: paymentId || undefined,
+        },
+        async () => {
+          await applyRazorpayRefundOrDisputeEvent(adjustment);
+        }
+      );
+      return NextResponse.json({ received: true });
+    }
     if (subscriptionEvent.event.startsWith("subscription.")) {
       const subscription = subscriptionEvent.payload?.subscription?.entity;
       if (!subscription) {
@@ -124,24 +150,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true });
     }
 
-    const provider = getPaymentProvider("razorpay");
-    const event = await provider.verifyWebhook(payload, signature);
-
-    if (!event) {
-      return NextResponse.json({ received: true });
-    }
-
-    await completeDonationPayment({
-      donationId: event.donationId,
-      campaignId: event.campaignId,
-      transactionId: event.transactionId,
-      amount: event.amount,
-      currency: event.currency,
-      paymentProvider: event.provider,
-      status: event.status,
-      orderId: event.orderId,
-    });
-
+    // Donation orders are not settled here. Razorpay is subscriptions only.
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error(

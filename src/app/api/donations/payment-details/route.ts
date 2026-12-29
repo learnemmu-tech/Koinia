@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { publicBankPaymentDetails } from "@/lib/donations/church-receiving";
-import { rateLimitDonationCheckout } from "@/lib/rate-limit";
+import { rateLimitDonationPaymentDetails } from "@/lib/rate-limit";
 
 function clientIp(request: Request): string {
   return (
@@ -11,23 +11,37 @@ function clientIp(request: Request): string {
   );
 }
 
+function noStore(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store",
+    },
+  });
+}
+
+/**
+ * Anonymous donors must receive the church account number to complete a bank
+ * transfer. This endpoint is intentionally public. It is rate limited and
+ * uncached. It is not an authentication or administrator boundary.
+ */
 export async function GET(request: Request) {
-  const rate = await rateLimitDonationCheckout(clientIp(request));
+  const rate = await rateLimitDonationPaymentDetails(clientIp(request));
   if (!rate.allowed) {
-    return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+    return noStore({ error: "Too many requests." }, 429);
   }
   const campaignId = new URL(request.url).searchParams.get("campaignId")?.trim();
   if (!campaignId) {
-    return NextResponse.json({ error: "Campaign is required." }, { status: 400 });
+    return noStore({ error: "Campaign is required." }, 400);
   }
   const details = await publicBankPaymentDetails(campaignId);
   if (!details) {
-    return NextResponse.json(
+    return noStore(
       { error: "Bank transfer details are not available for this campaign." },
-      { status: 404 }
+      404
     );
   }
-  return NextResponse.json({
+  return noStore({
     campaignId: details.campaignId,
     method: details.method,
     accountHolderName: details.accountHolderName,

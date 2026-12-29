@@ -33,6 +33,7 @@ import {
   isIndianAccountNumber,
   isUpiIdFormat,
   maskAccountNumber,
+  normalizePaymentReference,
   paiseToInrString,
   sameDonationSubmission,
   type ChurchReceivingMethod,
@@ -616,7 +617,10 @@ export async function publicCampaignMethods(campaignId: string) {
     .where(eq(churchDonationProfiles.churchId, campaign.churchId))
     .limit(1);
   if (!profile?.authorized) {
-    return { methods: [], donorAcknowledgement: profile?.donorAcknowledgement?.trim() ?? "" };
+    return {
+      methods: [],
+      donorAcknowledgement: profile?.donorAcknowledgement?.trim() ?? "",
+    };
   }
   const methods = await enabledMethodsForCampaign(campaign.id, campaign.churchId);
   const result = [];
@@ -664,7 +668,10 @@ export async function publicCampaignMethods(campaignId: string) {
   };
 }
 
-/** Full church receiving account, only for a donor completing a bank transfer. */
+/**
+ * Full church receiving account for an anonymous donor completing a bank transfer.
+ * This is intentionally public. Administrator settings remain behind requireManager.
+ */
 export async function publicBankPaymentDetails(campaignId: string) {
   const campaign = await publicCampaignRecord(campaignId);
   if (!campaign?.churchId) return null;
@@ -685,7 +692,6 @@ export async function publicBankPaymentDetails(campaignId: string) {
   if (!accountNumber || accountNumber.includes("•")) return null;
   return {
     campaignId: campaign.id,
-    churchId: campaign.churchId,
     method: "bank_transfer" as const,
     accountHolderName: method.accountHolderName,
     bankName: method.bankName,
@@ -694,6 +700,33 @@ export async function publicBankPaymentDetails(campaignId: string) {
     branchName: method.branchName ?? "",
     instructions: method.instructions ?? "",
   };
+}
+
+async function churchHasActivePaymentReference(
+  churchId: string,
+  reference: string,
+  excludeDonationId?: string
+) {
+  const normalized = normalizePaymentReference(reference);
+  const rows = await db
+    .select({
+      id: donations.id,
+      paymentReference: donations.paymentReference,
+      verificationStatus: donations.verificationStatus,
+    })
+    .from(donations)
+    .where(eq(donations.churchId, churchId));
+  return rows.some((row) => {
+    if (excludeDonationId && row.id === excludeDonationId) return false;
+    if (!row.paymentReference) return false;
+    if (
+      row.verificationStatus !== "awaiting_verification" &&
+      row.verificationStatus !== "verified"
+    ) {
+      return false;
+    }
+    return normalizePaymentReference(row.paymentReference) === normalized;
+  });
 }
 
 export async function submitChurchDonation(input: {
@@ -708,7 +741,7 @@ export async function submitChurchDonation(input: {
   paymentReference: string;
   idempotencyKey?: string;
 }) {
-  const reference = input.paymentReference.trim();
+  const reference = normalizePaymentReference(input.paymentReference);
   if (reference.length < 4 || reference.length > 80) {
     throw new Error("Enter the payment reference from your UPI or bank receipt.");
   }
@@ -762,39 +795,96 @@ export async function submitChurchDonation(input: {
       return { id: existing.id, reused: true };
     }
   }
-  const [row] = await db
-    .insert(donations)
-    .values({
-      contentScope: "organization",
+  const churchId = campaign.churchId;
+  if (!churchId) throw new Error("This campaign is not accepting donations.");
+  const rowId = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`${churchId}:${reference}`}))`
+    );
+    if (idempotencyKey) {
+      const [existing] = await tx
+        .select({
+          id: donations.id,
+          campaignId: donations.campaignId,
+          amount: donations.amount,
+          intendedAmount: donations.intendedAmount,
+          donorEmail: donations.donorEmail,
+        })
+        .from(donations)
+        .where(eq(donations.idempotencyKey, idempotencyKey))
+        .limit(1);
+      if (existing) {
+        if (
+          !sameDonationSubmission(existing, {
+            campaignId: campaign.id,
+            amountPaise,
+            intendedAmountPaise,
+            donorEmail,
+          })
+        ) {
+          throw new Error("This submission key was already used.");
+        }
+        return { id: existing.id, reused: true as const };
+      }
+    }
+    const existingRefs = await tx
+      .select({
+        id: donations.id,
+        paymentReference: donations.paymentReference,
+        verificationStatus: donations.verificationStatus,
+      })
+      .from(donations)
+      .where(eq(donations.churchId, churchId));
+    const duplicate = existingRefs.some((row) => {
+      if (!row.paymentReference) return false;
+      if (
+        row.verificationStatus !== "awaiting_verification" &&
+        row.verificationStatus !== "verified"
+      ) {
+        return false;
+      }
+      return normalizePaymentReference(row.paymentReference) === reference;
+    });
+    if (duplicate) {
+      throw new Error(
+        "This payment reference was already submitted for this church."
+      );
+    }
+    const [row] = await tx
+      .insert(donations)
+      .values({
+        contentScope: "organization",
+        organizationId: campaign.organizationId,
+        churchId,
+        campaignId: campaign.id,
+        donorName: input.isAnonymous ? "Anonymous" : input.donorName.trim(),
+        donorEmail,
+        donorPhone: input.donorPhone?.trim() || null,
+        amount,
+        intendedAmount,
+        currency: "INR",
+        paymentStatus: "pending",
+        paymentProvider: "church_direct",
+        transactionId: `ref_${randomUUID()}`,
+        idempotencyKey,
+        isAnonymous: input.isAnonymous,
+        receivingMethod: input.method,
+        verificationStatus: "awaiting_verification",
+        recordSource: "member_submission",
+        paymentReference: reference,
+      })
+      .returning({ id: donations.id });
+    if (!row) throw new Error("Could not record the donation.");
+    await tx.insert(donationVerificationEvents).values({
+      donationId: row.id,
       organizationId: campaign.organizationId,
-      churchId: campaign.churchId,
-      campaignId: campaign.id,
-      donorName: input.isAnonymous ? "Anonymous" : input.donorName.trim(),
-      donorEmail,
-      donorPhone: input.donorPhone?.trim() || null,
-      amount,
-      intendedAmount,
-      currency: "INR",
-      paymentStatus: "pending",
-      paymentProvider: "church_direct",
-      transactionId: `ref_${randomUUID()}`,
-      idempotencyKey,
-      isAnonymous: input.isAnonymous,
-      receivingMethod: input.method,
-      verificationStatus: "awaiting_verification",
-      recordSource: "member_submission",
-      paymentReference: reference,
-    })
-    .returning({ id: donations.id });
-  if (!row) throw new Error("Could not record the donation.");
-  await db.insert(donationVerificationEvents).values({
-    donationId: row.id,
-    organizationId: campaign.organizationId,
-    churchId: campaign.churchId,
-    action: "submitted",
-    reason: null,
+      churchId,
+      action: "submitted",
+      reason: null,
+    });
+    return { id: row.id, reused: false as const };
   });
-  return { id: row.id, reused: false };
+  return rowId;
 }
 
 export async function recordOfflineDonation(input: {
@@ -936,6 +1026,9 @@ export async function reviewChurchDonation(input: {
   const verifiedAmount =
     verifiedAmountPaise === null ? null : paiseToInrString(verifiedAmountPaise);
   await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`${church.id}:review:${input.donationId}`}))`
+    );
     const [existing] = await tx
       .select()
       .from(donations)
@@ -952,6 +1045,19 @@ export async function reviewChurchDonation(input: {
     }
     if (existing.recordedByUserId && existing.recordedByUserId === user.id) {
       throw new Error("You cannot verify your own submission.");
+    }
+    if (
+      input.decision === "verified" &&
+      existing.paymentReference &&
+      (await churchHasActivePaymentReference(
+        church.id,
+        existing.paymentReference,
+        existing.id
+      ))
+    ) {
+      throw new Error(
+        "This payment reference is already recorded for this church. Duplicate references cannot be credited."
+      );
     }
     const nextStatus = input.decision === "verified" ? "completed" : "failed";
     const [updated] = await tx
@@ -1057,16 +1163,44 @@ export async function churchDonationReport(input: {
     .where(where)
     .orderBy(desc(donations.createdAt))
     .limit(50);
+  const churchRefs = await db
+    .select({
+      id: donations.id,
+      paymentReference: donations.paymentReference,
+      verificationStatus: donations.verificationStatus,
+    })
+    .from(donations)
+    .where(eq(donations.churchId, input.churchId));
+  const referenceCounts = new Map<string, number>();
+  for (const row of churchRefs) {
+    if (!row.paymentReference) continue;
+    if (
+      row.verificationStatus !== "awaiting_verification" &&
+      row.verificationStatus !== "verified"
+    ) {
+      continue;
+    }
+    const key = normalizePaymentReference(row.paymentReference);
+    referenceCounts.set(key, (referenceCounts.get(key) ?? 0) + 1);
+  }
   return {
     verifiedTotal: String(totals?.verified ?? "0"),
     pendingTotal: String(totals?.pending ?? "0"),
     rejectedTotal: String(totals?.rejected ?? "0"),
-    rows: rows.map((row) => ({
-      ...row,
-      amount: String(row.amount),
-      intendedAmount: row.intendedAmount == null ? String(row.amount) : String(row.intendedAmount),
-      createdAt: row.createdAt.toISOString(),
-    })),
+    rows: rows.map((row) => {
+      const normalized = row.paymentReference
+        ? normalizePaymentReference(row.paymentReference)
+        : "";
+      return {
+        ...row,
+        amount: String(row.amount),
+        intendedAmount: row.intendedAmount == null ? String(row.amount) : String(row.intendedAmount),
+        createdAt: row.createdAt.toISOString(),
+        duplicateReference: Boolean(
+          normalized && (referenceCounts.get(normalized) ?? 0) > 1
+        ),
+      };
+    }),
   };
 }
 

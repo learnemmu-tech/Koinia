@@ -33,6 +33,7 @@ import {
   notifySubscriptionCancelled,
   notifySubscriptionPayments,
 } from "@/lib/subscription/subscription-payment-notice";
+import { organizationSubscriptionHasBillingHold } from "@/lib/subscription/razorpay-refund-server";
 import { hasActivePaidEntitlement } from "@/lib/subscription/trial";
 import {
   evaluateCheckoutClaim,
@@ -1601,6 +1602,14 @@ async function applyRazorpaySubscriptionEventUnlocked(
   if (grantsPaidAccess(effective, confirmed.hasPaidCharge)) {
     localStatus = "active";
   }
+  const billingHold = await organizationSubscriptionHasBillingHold({
+    organizationId: row.organizationId,
+    razorpaySubscriptionId: trusted.id,
+    currentPeriodEnd: currentEnd ?? row.currentPeriodEnd,
+  });
+  if (billingHold) {
+    localStatus = "incomplete";
+  }
   const alreadyPaid = hasActivePaidEntitlement({
     planId: row.planId,
     status: row.status,
@@ -1611,6 +1620,7 @@ async function applyRazorpaySubscriptionEventUnlocked(
   });
   if (
     alreadyPaid &&
+    !billingHold &&
     localStatus === "incomplete" &&
     !TERMINAL_PROVIDER_STATUSES.has(effective.status.toLowerCase())
   ) {
@@ -1806,6 +1816,30 @@ export async function reconcileOrganizationBilling(organizationId: string) {
       cancelAtPeriodEnd: row.cancelAtPeriodEnd,
     });
   if (alreadyPaid) {
+    await syncOrganizationReceipts(organizationId, row);
+    if (
+      row?.razorpaySubscriptionId &&
+      (await organizationSubscriptionHasBillingHold({
+        organizationId,
+        razorpaySubscriptionId: row.razorpaySubscriptionId,
+        currentPeriodEnd: row.currentPeriodEnd,
+      }))
+    ) {
+      await applyRazorpaySubscriptionEvent(
+        await fetchRazorpaySubscription(row.razorpaySubscriptionId),
+        "subscription.charged"
+      );
+    }
+    return;
+  }
+  if (
+    row?.razorpaySubscriptionId &&
+    (await organizationSubscriptionHasBillingHold({
+      organizationId,
+      razorpaySubscriptionId: row.razorpaySubscriptionId,
+      currentPeriodEnd: row.currentPeriodEnd,
+    }))
+  ) {
     await syncOrganizationReceipts(organizationId, row);
     return;
   }

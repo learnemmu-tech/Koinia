@@ -58,6 +58,16 @@ export function getTrialEndDate(trialStart: Date): Date {
   return new Date(trialStart.getTime() + TRIAL_DURATION_DAYS * MS_PER_DAY);
 }
 
+/**
+ * Paid entitlement policy (unchanged grace window):
+ * - `active` grants access only while `currentPeriodEnd` is in the future.
+ * - `past_due` keeps the already-paid period. A failed renewal does not cut
+ *   access before `currentPeriodEnd`. After that instant, `past_due` grants nothing.
+ * - `canceled` grants access only when `cancelAtPeriodEnd` is true and the period is open.
+ * - `incomplete`, including FS-07 refund and chargeback holds, never grants paid access.
+ * - A missing or expired `currentPeriodEnd` never grants paid access.
+ * - An unverified payment never grants entitlement by itself.
+ */
 export function hasActivePaidEntitlement(
   subscription: EntitlementSubscription,
   now = Date.now()

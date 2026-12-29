@@ -43,7 +43,7 @@ export function buildDonationsCsv(
 
     return [
       escapeCsvValue(donorName),
-      escapeCsvValue(donation.donorEmail.trim() || "—"),
+      escapeCsvValue(donation.donorEmail?.trim() || "—"),
       String(donation.amount),
       escapeCsvValue(donation.currency),
       escapeCsvValue(campaignById.get(donation.campaignId) ?? "Unknown campaign"),

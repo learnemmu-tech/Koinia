@@ -21,6 +21,7 @@ import { getAllChurches, getChurchById } from "@/lib/postgres/tenants";
 import {
   userCanAccessChurchContent,
   userCanManageChurch,
+  userCanReviewChurchMemberships,
 } from "@/lib/postgres/session";
 import { getAppUserByClerkId } from "@/lib/postgres/app-user";
 import { tenantContentQuery } from "@/lib/content/content-scope";
@@ -39,6 +40,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const collection = searchParams.get("collection")?.trim() ?? "";
   const churchId = searchParams.get("churchId")?.trim() ?? "";
+  const requestedOrganizationId = searchParams.get("organizationId")?.trim() ?? "";
   const offset = Math.max(0, Number(searchParams.get("offset") ?? 0) || 0);
   const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit") ?? 20) || 20));
 
@@ -200,8 +202,24 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    if (collection === "donations" && !canManage) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (collection === "donations") {
+      const churchOrganizationId = church.organizationId?.trim() ?? "";
+      if (
+        !churchOrganizationId ||
+        (requestedOrganizationId && requestedOrganizationId !== churchOrganizationId)
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      const canReviewDonations =
+        isAdmin ||
+        (await userCanReviewChurchMemberships(
+          decoded.uid,
+          decoded.email,
+          churchId
+        ));
+      if (!canReviewDonations) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
     }
 
     const scope = tenantContentQuery({
@@ -247,6 +265,14 @@ export async function GET(request: Request) {
         break;
       case "donationCampaigns":
         items = await listDonationCampaigns(scope, pageOptions);
+        if (!canManage) {
+          const { toPublicDonationCampaign } = await import(
+            "@/lib/donations/public-campaign-dto"
+          );
+          items = (items as Array<Parameters<typeof toPublicDonationCampaign>[0]>).map(
+            toPublicDonationCampaign
+          );
+        }
         break;
       case "donations":
         items = await listDonations(scope);

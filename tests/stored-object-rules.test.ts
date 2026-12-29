@@ -8,6 +8,7 @@ import {
   imageExtensionMatches,
   looksLikePdf,
   parseShortObjectKey,
+  profileObjectReadAllowed,
   publicFileAllowed,
   sniffObjectSignature,
 } from "../src/lib/storage/stored-object-rules.ts";
@@ -64,6 +65,51 @@ test("short object keys are recognized without granting access by themselves", (
     { shortId: "short-1", slot: "thumbnail" }
   );
   assert.equal(parseShortObjectKey("songs/song-1/cover.jpg"), null);
+});
+
+test("profile photos are public only when they are the current photo", () => {
+  const current = "profiles/user_123/avatar/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.jpg";
+  const stale = "profiles/user_123/avatar/bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee.jpg";
+  assert.equal(
+    profileObjectReadAllowed({
+      objectKey: current,
+      isCurrentProfilePhoto: true,
+      viewerUid: null,
+    }),
+    true
+  );
+  assert.equal(
+    profileObjectReadAllowed({
+      objectKey: stale,
+      isCurrentProfilePhoto: false,
+      viewerUid: null,
+    }),
+    false
+  );
+  assert.equal(
+    profileObjectReadAllowed({
+      objectKey: stale,
+      isCurrentProfilePhoto: false,
+      viewerUid: "user_123",
+    }),
+    true
+  );
+  assert.equal(
+    profileObjectReadAllowed({
+      objectKey: stale,
+      isCurrentProfilePhoto: false,
+      viewerUid: "user_999",
+    }),
+    false
+  );
+  assert.equal(
+    profileObjectReadAllowed({
+      objectKey: "songs/song-1/cover.jpg",
+      isCurrentProfilePhoto: false,
+      viewerUid: null,
+    }),
+    null
+  );
 });
 
 test("book uploads require matching signatures and extensions", () => {

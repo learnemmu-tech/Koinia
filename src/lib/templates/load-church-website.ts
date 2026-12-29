@@ -5,6 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 import { headers } from "next/headers";
 
 import { tenantContentQuery } from "@/lib/content/content-scope";
+import { toPublicDonationCampaign } from "@/lib/donations/public-campaign-dto";
 import { listPublishedChurchVideos } from "@/lib/postgres/church-videos";
 import {
   readChurchWebsiteConfig,
@@ -192,7 +193,9 @@ export async function loadChurchWebsite(
       listEvents(scope, { publishedOnly: true, limit: 12 }),
       listArticles(scope, { publishedOnly: true, limit: 12 }),
       listPublishedChurchVideos({ query: scope, limit: 12 }),
-      listDonationCampaigns(scope, { publishedOnly: true, limit: 8 }),
+      listDonationCampaigns(scope, { publishedOnly: true, limit: 8 }).then((rows) =>
+        rows.map(toPublicDonationCampaign)
+      ),
       listPublicChurchMinistries({
         churchId: church.id,
         organizationId,

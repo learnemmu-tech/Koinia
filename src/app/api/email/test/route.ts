@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { isPlatformSuperAdmin } from "@/lib/auth/platform-role";
 import { emailConfig } from "@/lib/email/config";
 import { sendEmail } from "@/lib/email/send-email";
 import { renderTestEmail, TEST_EMAIL_TYPES } from "@/lib/email/test-templates";
+import { verifyBearerToken } from "@/lib/email/verify-auth";
+import { getAppUserByClerkId } from "@/lib/postgres/app-user";
 
 const bodySchema = z.object({
   to: z.string().email(),
@@ -17,6 +20,15 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   if (process.env.NODE_ENV === "production") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  const verified = await verifyBearerToken(request);
+  if (!verified) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const appUser = await getAppUserByClerkId(verified.uid);
+  if (!isPlatformSuperAdmin(appUser?.platformRole)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));

@@ -4,14 +4,10 @@ import { unstable_cache } from "next/cache";
 
 
 
-import {
+import { getActiveDonationCampaigns } from "./firebase-donation-queries";
+import { getDonationCampaignById } from "@/lib/postgres/features";
 
-  getActiveDonationCampaigns,
-
-  getDonationCampaignById,
-
-} from "./firebase-donation-queries";
-
+import { toPublicDonationCampaign } from "@/lib/donations/public-campaign-dto";
 import type { ContentQueryInput } from "@/lib/content/content-scope";
 import {
   contentCacheKey,
@@ -50,10 +46,10 @@ export const getDonationCampaignByIdCached = cache(
     return unstable_cache(
       async () => {
         const campaign = await getDonationCampaignById(campaignId);
-        if (!recordMatchesContentQuery(campaign, scope)) {
+        if (!campaign || !recordMatchesContentQuery(campaign, scope)) {
           return null;
         }
-        return campaign;
+        return toPublicDonationCampaign(campaign);
       },
 
       ["donation-campaign-by-id", key, campaignId],

@@ -63,6 +63,8 @@ test("share and donate screens keep church-direct copy and public campaign acces
   assert.equal(form.includes("method.displayName"), false);
   assert.match(form, /\/api\/donations\/submit/);
   assert.match(form, /\/api\/donations\/payment-details/);
+  assert.equal(form.includes("revealToken"), false);
+  assert.match(form, /churchDirect/);
   const methodsRoute = readFileSync(
     new URL("../src/app/api/donations/methods/route.ts", import.meta.url),
     "utf8"
@@ -79,7 +81,8 @@ test("share and donate screens keep church-direct copy and public campaign acces
   assert.match(receiving, /accountNumber: maskAccountNumber\(method.accountNumberLast4\)/);
   assert.match(paymentRoute, /publicBankPaymentDetails/);
   assert.equal(paymentRoute.includes("accountNumberCiphertext"), false);
-  assert.equal(form.includes("Razorpay"), true);
+  assert.equal(form.includes("RAZORPAY_DONATIONS_DISABLED_MESSAGE"), true);
+  assert.equal(form.includes("/api/donations/checkout"), false);
   assert.match(form, /paysChurchDirectly/);
   assert.match(form, /paymentReference/);
   assert.match(form, /intendedAmount/);

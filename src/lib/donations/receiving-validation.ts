@@ -85,6 +85,17 @@ export function imageBytesMatchDeclaredType(mimeType: string, bytes: Uint8Array)
   return false;
 }
 
+/**
+ * Canonical payment-reference rule, shared with migration 0041:
+ * remove every JavaScript `\s` whitespace character, then uppercase ASCII a-z only.
+ * PostgreSQL `upper()` does not match JavaScript `toUpperCase()` for characters
+ * such as `ß`, so both sides use this ASCII rule.
+ * Church-scoped uniqueness applies to awaiting_verification and verified rows.
+ */
+export function normalizePaymentReference(value: string): string {
+  return value.replace(/\s+/g, "").replace(/[a-z]/g, (letter) => letter.toUpperCase());
+}
+
 export function sameDonationSubmission(
   existing: {
     campaignId: string;

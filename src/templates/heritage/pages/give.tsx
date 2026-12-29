@@ -5,6 +5,7 @@ import { DonationsListClient } from "@/components/donations/donations-list-clien
 import { tenantContentQuery } from "@/lib/content/content-scope";
 import { churchWebsitePath } from "@/lib/templates/paths";
 import type { ChurchWebsiteViewModel } from "@/lib/templates/types";
+import { toPublicDonationCampaign } from "@/lib/donations/public-campaign-dto";
 import { listDonationCampaigns } from "@/lib/postgres/features";
 import type { FirebaseDonationCampaign } from "@/types/firebase-donation";
 import { HeritageContentFrame } from "@/templates/heritage/components/heritage-content-frame";
@@ -17,7 +18,7 @@ export async function HeritageGivePage({ model }: { model: ChurchWebsiteViewMode
       churchId: model.church.id,
     }),
     { publishedOnly: true, limit: 80 }
-  );
+  ).then((rows) => rows.map(toPublicDonationCampaign));
 
   return (
     <HeritageContentFrame
@@ -46,7 +47,7 @@ export function HeritageGiveDetailPage({
     <div className="heritage-content-system min-h-full">
       <DonationCampaignDetailClient
         campaignId={item.id}
-        initialCampaign={item}
+        initialCampaign={toPublicDonationCampaign(item)}
         church={{ name: model.church.name, logoUrl: model.church.logoUrl }}
         listHref={churchWebsitePath(model.church.slug, "/give")}
         clientSync={false}

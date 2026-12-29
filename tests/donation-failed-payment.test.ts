@@ -71,7 +71,7 @@ test("failed Razorpay events mark a donation only when the order matches", () =>
   );
 });
 
-test("failDonationPayment does not increment campaign totals", () => {
+test("failDonationPayment does not increment campaign totals or alter pending records", () => {
   const source = readFileSync(
     new URL("../src/lib/postgres/features.ts", import.meta.url),
     "utf8"
@@ -79,8 +79,8 @@ test("failDonationPayment does not increment campaign totals", () => {
   const failFn = source.slice(source.indexOf("export async function failDonationPayment"));
   const failBody = failFn.slice(0, failFn.indexOf("export async function listUserNotifications"));
   assert.equal(failBody.includes("currentAmount"), false);
-  assert.match(failBody, /paymentStatus: "failed"/);
-  assert.match(failBody, /eq\(donations.paymentStatus, "pending"\)/);
+  assert.equal(failBody.includes("paymentStatus: \"failed\""), false);
+  assert.match(failBody, /return false/);
 });
 
 test("church campaigns cannot save a non-INR currency", () => {
@@ -101,11 +101,14 @@ test("physical book orders do not decrement stock", () => {
   assert.equal(source.includes("decrementPhysicalStock"), false);
 });
 
-test("donation checkout uses FaithSouls branding", () => {
+test("donation form does not open Razorpay checkout", () => {
   const source = readFileSync(
     new URL("../src/components/donations/donate-form.tsx", import.meta.url),
     "utf8"
   );
   assert.equal(source.includes("FaithConnectHub"), false);
-  assert.equal(source.includes("siteConfig.name"), true);
+  assert.equal(source.includes("/api/donations/checkout"), false);
+  assert.equal(source.includes("/api/donations/verify-razorpay"), false);
+  assert.equal(source.includes("checkout.razorpay.com"), false);
+  assert.match(source, /\/api\/donations\/submit/);
 });

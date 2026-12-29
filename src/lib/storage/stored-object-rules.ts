@@ -145,6 +145,29 @@ export function publicFileAllowed(
   return row.status === "ready" && row.visibility === "public_read" && row.published === true;
 }
 
+/** Profile object keys are `profiles/{clerkUserId}/...`. UUID filenames are not authorization. */
+export function parseProfileObjectKey(
+  objectKey: string
+): { ownerUid: string } | null {
+  const match = /^profiles\/([a-zA-Z0-9_-]+)\//.exec(objectKey.trim());
+  return match?.[1] ? { ownerUid: match[1] } : null;
+}
+
+/**
+ * Current profile photos are displayed in the product and may be read publicly.
+ * Any other object under a user's profile prefix is private to that user.
+ */
+export function profileObjectReadAllowed(input: {
+  objectKey: string;
+  isCurrentProfilePhoto: boolean;
+  viewerUid: string | null;
+}): boolean | null {
+  const parsed = parseProfileObjectKey(input.objectKey);
+  if (!parsed) return null;
+  if (input.isCurrentProfilePhoto) return true;
+  return Boolean(input.viewerUid && input.viewerUid === parsed.ownerUid);
+}
+
 export function parseShortObjectKey(
   objectKey: string
 ): { shortId: string; slot: "video" | "thumbnail" } | null {

@@ -22,6 +22,7 @@ import {
 } from "@/lib/templates/about-content";
 import { churchWebsitePath } from "@/lib/templates/paths";
 import type { ChurchWebsiteViewModel } from "@/lib/templates/types";
+import { toPublicDonationCampaign } from "@/lib/donations/public-campaign-dto";
 import { listArticles, listDonationCampaigns, listSermons } from "@/lib/postgres/features";
 import { listPublishedChurchVideos } from "@/lib/postgres/church-videos";
 import { userCanAccessChurchContent, userCanManageChurch } from "@/lib/postgres/session";
@@ -260,7 +261,9 @@ export async function ParishVideosPage({ model }: { model: ChurchWebsiteViewMode
 
 export async function ParishGivePage({ model }: { model: ChurchWebsiteViewModel }) {
   const t = await getTranslations("heritage.giving");
-  const campaigns = await listDonationCampaigns(scope(model), { publishedOnly: true, limit: 80 });
+  const campaigns = (
+    await listDonationCampaigns(scope(model), { publishedOnly: true, limit: 80 })
+  ).map(toPublicDonationCampaign);
   return (
     <ParishContentFrame churchName={model.church.name} eyebrow={t("eyebrow")} title={t("title")} description={t("description")}>
       <DonationsListClient
@@ -283,7 +286,7 @@ export function ParishGiveDetailPage({
     <ParishDetailFrame>
       <DonationCampaignDetailClient
         campaignId={item.id}
-        initialCampaign={item}
+        initialCampaign={toPublicDonationCampaign(item)}
         church={{ name: model.church.name, logoUrl: model.church.logoUrl }}
         listHref={churchWebsitePath(model.church.slug, "/give")}
         clientSync={false}

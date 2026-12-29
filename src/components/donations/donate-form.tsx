@@ -17,11 +17,11 @@ import {
 import { useForm, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
 
-import { siteConfig } from "@/config/site";
 import type {
   DonationCurrency,
   FirebaseDonationCampaign,
 } from "@/types/firebase-donation";
+import { RAZORPAY_DONATIONS_DISABLED_MESSAGE } from "@/lib/donations/razorpay-donation-policy";
 import { SUGGESTED_DONATION_AMOUNTS_INR } from "@/types/firebase-donation";
 
 import {
@@ -49,27 +49,8 @@ import {
 } from "@/lib/donations/reference-copy";
 import { cn } from "@/lib/utils";
 
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
-  }
-}
-
 type DonateFormProps = {
   campaign: FirebaseDonationCampaign;
-};
-
-type CheckoutResponse = {
-  donationId: string;
-  provider: "stripe" | "razorpay";
-  checkoutUrl?: string;
-  sessionId?: string;
-  orderId?: string;
-  publicKey?: string;
-  amount: number;
-  currency: string;
-  campaignTitle: string;
-  error?: string;
 };
 
 const fieldClassName =
@@ -250,7 +231,8 @@ export function DonateForm({ campaign }: DonateFormProps) {
   const [submittedStatus, setSubmittedStatus] = useState<string | null>(null);
   const [donorAcknowledgement, setDonorAcknowledgement] = useState("");
   const [bankPaymentDetails, setBankPaymentDetails] = useState<ChurchMethod | null>(null);
-  const paysChurchDirectly = Boolean(campaign.churchId) && campaign.currency === "INR";
+  const paysChurchDirectly =
+    (campaign.churchDirect ?? Boolean(campaign.churchId)) && campaign.currency === "INR";
   const selectedMethod = methods.find((method) => method.method === methodId) ?? null;
   const bankTransferDetails =
     selectedMethod?.method === "bank_transfer" ?
@@ -263,7 +245,10 @@ export function DonateForm({ campaign }: DonateFormProps) {
     void fetch(`/api/donations/methods?campaignId=${encodeURIComponent(campaign.id)}`)
       .then((response) => response.json())
       .then((payload: unknown) => {
-        const body = payload as { methods?: ChurchMethod[]; donorAcknowledgement?: string };
+        const body = payload as {
+          methods?: ChurchMethod[];
+          donorAcknowledgement?: string;
+        };
         const next = body.methods ?? [];
         setDonorAcknowledgement(body.donorAcknowledgement?.trim() ?? "");
         setMethods(next);
@@ -278,7 +263,9 @@ export function DonateForm({ campaign }: DonateFormProps) {
       return;
     }
     let cancelled = false;
-    void fetch(`/api/donations/payment-details?campaignId=${encodeURIComponent(campaign.id)}`)
+    void fetch(
+      `/api/donations/payment-details?campaignId=${encodeURIComponent(campaign.id)}`
+    )
       .then((response) => (response.ok ? response.json() : null))
       .then((payload: unknown) => {
         if (cancelled || !payload || typeof payload !== "object") return;
@@ -338,76 +325,6 @@ export function DonateForm({ campaign }: DonateFormProps) {
     setTransferredAmount(amountValue > 0 ? String(amountValue) : "");
   }, [amountValue, paysChurchDirectly, transferredEdited]);
 
-  async function loadRazorpayScript(): Promise<boolean> {
-    if (window.Razorpay) return true;
-
-    return new Promise((resolve) => {
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  }
-
-  async function openRazorpayCheckout(data: CheckoutResponse) {
-    const loaded = await loadRazorpayScript();
-    if (!loaded || !window.Razorpay || !data.publicKey || !data.orderId) {
-      throw new Error("Unable to load Razorpay checkout.");
-    }
-
-    const values = form.getValues();
-
-    await new Promise<void>((resolve, reject) => {
-      const razorpay = new window.Razorpay!({
-        key: data.publicKey,
-        amount: Math.round(data.amount * 100),
-        currency: data.currency,
-        name: siteConfig.name,
-        description: data.campaignTitle,
-        order_id: data.orderId,
-        prefill: {
-          name: values.isAnonymous ? "Anonymous" : values.donorName,
-          email: values.donorEmail,
-        },
-        handler: async (response: {
-          razorpay_payment_id: string;
-          razorpay_order_id: string;
-          razorpay_signature: string;
-        }) => {
-          try {
-            const verifyResponse = await fetch("/api/donations/verify-razorpay", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                donationId: data.donationId,
-                campaignId: campaign.id,
-                orderId: response.razorpay_order_id,
-                paymentId: response.razorpay_payment_id,
-                signature: response.razorpay_signature,
-              }),
-            });
-
-            if (!verifyResponse.ok) {
-              const payload = (await verifyResponse.json()) as { error?: string };
-              throw new Error(payload.error ?? "Payment verification failed.");
-            }
-
-            window.location.href = `/donations/success?donationId=${encodeURIComponent(data.donationId)}`;
-            resolve();
-          } catch (error) {
-            reject(error);
-          }
-        },
-        modal: {
-          ondismiss: () => reject(new Error("Payment cancelled.")),
-        },
-      });
-
-      razorpay.open();
-    });
-  }
-
   async function onSubmit(values: DonationCheckoutFormValues) {
     setProcessing(true);
 
@@ -446,41 +363,7 @@ export function DonateForm({ campaign }: DonateFormProps) {
         return;
       }
 
-      const idempotencyKey =
-        typeof crypto !== "undefined" && "randomUUID" in crypto ?
-          crypto.randomUUID()
-        : `${Date.now()}-${Math.random()}`;
-
-      const response = await fetch("/api/donations/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          campaignId: campaign.id,
-          donorName: values.donorName,
-          donorEmail: values.donorEmail,
-          amount: values.amount,
-          isAnonymous: values.isAnonymous,
-          idempotencyKey,
-        }),
-      });
-
-      const data = (await response.json()) as CheckoutResponse;
-
-      if (!response.ok) {
-        throw new Error(data.error ?? "Unable to start donation checkout.");
-      }
-
-      if (data.provider === "stripe" && data.checkoutUrl) {
-        window.location.href = data.checkoutUrl;
-        return;
-      }
-
-      if (data.provider === "razorpay") {
-        await openRazorpayCheckout(data);
-        return;
-      }
-
-      throw new Error("Unsupported payment provider.");
+      throw new Error(RAZORPAY_DONATIONS_DISABLED_MESSAGE);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Unable to process donation."
@@ -488,6 +371,14 @@ export function DonateForm({ campaign }: DonateFormProps) {
     } finally {
       setProcessing(false);
     }
+  }
+
+  if (!paysChurchDirectly) {
+    return (
+      <p className="rounded-xl border border-border/70 bg-muted/30 px-3.5 py-3 text-sm leading-relaxed text-muted-foreground">
+        {RAZORPAY_DONATIONS_DISABLED_MESSAGE}
+      </p>
+    );
   }
 
   return (
@@ -920,9 +811,7 @@ export function DonateForm({ campaign }: DonateFormProps) {
             </>
           : <>
               <Heart className="size-4" aria-hidden />
-              {paysChurchDirectly
-                ? `Submit ${formatDonationAmount(buttonAmount, campaign.currency)} for verification`
-                : `Donate ${formatDonationAmount(buttonAmount, campaign.currency)}`}
+              {`Submit ${formatDonationAmount(buttonAmount, campaign.currency)} for verification`}
               <ArrowRight className="size-4" aria-hidden />
             </>
           }
@@ -930,7 +819,7 @@ export function DonateForm({ campaign }: DonateFormProps) {
 
         <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
           <Lock className="size-3.5" aria-hidden />
-          {paysChurchDirectly ? "Church verifies this payment" : "Secure donation"}
+          Church verifies this payment
         </p>
       </form>
     </Form>

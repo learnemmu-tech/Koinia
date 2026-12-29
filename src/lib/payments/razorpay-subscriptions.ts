@@ -450,7 +450,10 @@ export function mapRazorpayPeriodDate(
 export async function fetchRazorpayPayment(paymentId: string): Promise<{
   id: string;
   order_id: string | null;
+  invoice_id: string | null;
   amount: number;
+  amount_refunded: number;
+  refund_status: string | null;
   currency: string;
   status: string;
   methodSummary: string | null;
@@ -468,7 +471,10 @@ export async function fetchRazorpayPayment(paymentId: string): Promise<{
   const body = (await response.json()) as {
     id?: string;
     order_id?: string | null;
+    invoice_id?: string | null;
     amount?: number;
+    amount_refunded?: number;
+    refund_status?: string | null;
     currency?: string;
     status?: string;
   };
@@ -488,7 +494,11 @@ export async function fetchRazorpayPayment(paymentId: string): Promise<{
   return {
     id: body.id,
     order_id: body.order_id ?? null,
+    invoice_id: body.invoice_id ?? null,
     amount: body.amount,
+    amount_refunded:
+      typeof body.amount_refunded === "number" ? body.amount_refunded : 0,
+    refund_status: body.refund_status ?? null,
     currency: body.currency,
     status: body.status,
     methodSummary,
@@ -514,6 +524,8 @@ export type RazorpayInvoiceResponse = {
   payment_id?: string | null;
   subscription_id?: string | null;
   paid_at?: number | string | null;
+  billing_start?: number | string | null;
+  billing_end?: number | string | null;
   description?: string | null;
   customer_details?: { name?: string | null; email?: string | null };
   short_url?: string | null;
@@ -531,6 +543,25 @@ export async function fetchRazorpaySubscriptionInvoices(
 ): Promise<RazorpayInvoiceResponse[]> {
   const body = await razorpayRequest<{ items?: RazorpayInvoiceResponse[] }>(
     `/invoices?subscription_id=${encodeURIComponent(subscriptionId)}&count=100`,
+    "GET"
+  );
+  return Array.isArray(body.items) ? body.items : [];
+}
+
+export async function fetchRazorpayInvoice(
+  invoiceId: string
+): Promise<RazorpayInvoiceResponse> {
+  return razorpayRequest<RazorpayInvoiceResponse>(
+    `/invoices/${encodeURIComponent(invoiceId)}`,
+    "GET"
+  );
+}
+
+export async function fetchRazorpayInvoicesByPaymentId(
+  paymentId: string
+): Promise<RazorpayInvoiceResponse[]> {
+  const body = await razorpayRequest<{ items?: RazorpayInvoiceResponse[] }>(
+    `/invoices?payment_id=${encodeURIComponent(paymentId)}&count=10`,
     "GET"
   );
   return Array.isArray(body.items) ? body.items : [];

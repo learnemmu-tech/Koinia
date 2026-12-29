@@ -684,7 +684,7 @@ export async function triggerContentAnnouncementEmails(
 
       case "donation_campaign": {
         const campaign = await getDonationCampaignById(contentId);
-        if (!campaign || campaign.status !== "active") return;
+        if (!campaign || campaign.status !== "active" || !campaign.churchId) return;
 
         const goalAmount = new Intl.NumberFormat("en-US", {
           style: "currency",

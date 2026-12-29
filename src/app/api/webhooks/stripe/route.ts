@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { completeDonationPayment } from "@/lib/donation-server";
 import { getPaymentProvider } from "@/lib/payments";
 
 export async function POST(request: Request) {
-  // PUBLIC_MUTATION: Stripe signature is verified before any state change.
+  // PUBLIC_MUTATION: Stripe signature is verified, but donations are never settled.
   try {
     if (!process.env.STRIPE_WEBHOOK_SECRET?.trim()) {
       console.error("[webhooks/stripe] STRIPE_WEBHOOK_SECRET is not configured");
@@ -21,23 +20,9 @@ export async function POST(request: Request) {
     }
 
     const provider = getPaymentProvider("stripe");
-    const event = await provider.verifyWebhook(payload, signature);
+    await provider.verifyWebhook(payload, signature);
 
-    // Valid signature but event type we ignore — acknowledge without completing.
-    if (!event) {
-      return NextResponse.json({ received: true });
-    }
-
-    await completeDonationPayment({
-      donationId: event.donationId,
-      campaignId: event.campaignId,
-      transactionId: event.transactionId,
-      amount: event.amount,
-      currency: event.currency,
-      paymentProvider: event.provider,
-      status: event.status,
-    });
-
+    // Donation checkout is disabled. Historical records are left unchanged.
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error("[webhooks/stripe]", error);
