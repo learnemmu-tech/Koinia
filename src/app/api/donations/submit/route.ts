@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Name is required." }, { status: 400 });
   }
   try {
-    const result = await submitChurchDonation(parsed.data);
+    const result = await submitChurchDonation({ ...parsed.data, request });
     return NextResponse.json({
       donationId: result.id,
       status: "awaiting_verification",

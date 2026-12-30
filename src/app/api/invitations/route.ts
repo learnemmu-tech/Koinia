@@ -10,6 +10,11 @@ import { getChurchRowById } from "@/lib/postgres/tenants";
 import type { MembershipRole } from "@/types/membership";
 import { roleMeetsMinimum } from "@/types/membership";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
+import {
+  readRequestFactorVerificationAge,
+  requireServerStepUp,
+  StepUpRequiredError,
+} from "@/lib/security/step-up";
 
 const INVITE_ROLES: MembershipRole[] = [
   "org_admin",
@@ -96,6 +101,24 @@ export async function POST(request: Request) {
         { error: "Email is required for email invitations" },
         { status: 400 }
       );
+    }
+
+    try {
+      await requireServerStepUp({
+        clerkId: decoded.uid,
+        operation: "administrator_invitation",
+        organizationId,
+        churchId,
+        factorVerificationAge: await readRequestFactorVerificationAge(request),
+      });
+    } catch (error) {
+      if (error instanceof StepUpRequiredError) {
+        return NextResponse.json(
+          { error: error.message, code: "step_up_required" },
+          { status: 403 }
+        );
+      }
+      throw error;
     }
 
     const invitation = await createInvitation({

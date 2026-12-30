@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LibraryBig,
   Scale,
+  Shield,
   Users,
 } from "lucide-react";
 
@@ -66,6 +67,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: CreditCard,
     match: (pathname) =>
       pathname.startsWith(`${SUPER_ADMIN_BASE}/subscriptions`),
+  },
+  {
+    href: `${SUPER_ADMIN_BASE}/security`,
+    label: "Security Center",
+    icon: Shield,
+    match: (pathname) => pathname.startsWith(`${SUPER_ADMIN_BASE}/security`),
   },
 ];
 

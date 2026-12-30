@@ -169,7 +169,8 @@ type UploadContentRecord = {
 async function authorizeContentUpload(
   uid: string,
   email: string | undefined,
-  record: UploadContentRecord | null
+  record: UploadContentRecord | null,
+  request: Request
 ): Promise<true | NextResponse> {
   if (!record) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -178,6 +179,25 @@ async function authorizeContentUpload(
   if (record.contentScope === "platform_public") {
     const appUser = await getAppUserByClerkId(uid);
     if (!isPlatformSuperAdmin(appUser?.platformRole)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    try {
+      const { assertPlatformSuperAdminApiMutation } = await import(
+        "@/lib/auth/require-platform-super-admin"
+      );
+      await assertPlatformSuperAdminApiMutation({
+        clerkId: uid,
+        operation: "platform_content_upload",
+        request,
+      });
+    } catch (error) {
+      const { StepUpRequiredError } = await import("@/lib/security/step-up");
+      if (error instanceof StepUpRequiredError) {
+        return NextResponse.json(
+          { error: error.message, code: "step_up_required" },
+          { status: 403 }
+        );
+      }
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     return true;
@@ -229,7 +249,8 @@ async function authorizeUpload(
   uid: string,
   email: string | undefined,
   kind: StorageUploadKind,
-  entityId: string
+  entityId: string,
+  request: Request
 ): Promise<true | NextResponse> {
   if (kind === "onboarding" || kind === "profile-photo") {
     if (entityId !== uid) {
@@ -264,15 +285,15 @@ async function authorizeUpload(
     const church = await getChurchById(entityId);
     churchId = church?.id ?? null;
   } else if (kind === "song") {
-    return authorizeContentUpload(uid, email, await getSongById(entityId));
+    return authorizeContentUpload(uid, email, await getSongById(entityId), request);
   } else if (kind === "sermon") {
-    return authorizeContentUpload(uid, email, await getSermonById(entityId));
+    return authorizeContentUpload(uid, email, await getSermonById(entityId), request);
   } else if (kind === "article") {
-    return authorizeContentUpload(uid, email, await getArticleById(entityId));
+    return authorizeContentUpload(uid, email, await getArticleById(entityId), request);
   } else if (kind === "event") {
-    return authorizeContentUpload(uid, email, await getEventById(entityId));
+    return authorizeContentUpload(uid, email, await getEventById(entityId), request);
   } else if (kind === "donation") {
-    return authorizeContentUpload(uid, email, await getDonationCampaignById(entityId));
+    return authorizeContentUpload(uid, email, await getDonationCampaignById(entityId), request);
   } else if (kind === "group") {
     const allowed = await userCanUploadGroupImage(uid, email, entityId);
     if (!allowed) {
@@ -337,7 +358,8 @@ export async function POST(request: NextRequest) {
       decoded.uid,
       decoded.email,
       kind,
-      entityId
+      entityId,
+      request
     );
     if (authorized instanceof NextResponse) {
       return authorized;

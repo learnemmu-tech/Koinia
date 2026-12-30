@@ -1,6 +1,8 @@
 import { after, NextResponse } from "next/server";
 
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-role";
+import { assertPlatformSuperAdminApiMutation } from "@/lib/auth/require-platform-super-admin";
+import { StepUpRequiredError } from "@/lib/security/step-up";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
 import {
   dispatchChurchContentPublishEmails,
@@ -151,8 +153,19 @@ export async function POST(request: Request) {
 
     if (op === "create") {
       if (isPlatformCreate) {
-        const appUser = await getAppUserByClerkId(decoded.uid);
-        if (!isPlatformSuperAdmin(appUser?.platformRole)) {
+        try {
+          await assertPlatformSuperAdminApiMutation({
+            clerkId: decoded.uid,
+            operation: "platform_content_create",
+            request,
+          });
+        } catch (error) {
+          if (error instanceof StepUpRequiredError) {
+            return NextResponse.json(
+              { error: error.message, code: "step_up_required" },
+              { status: 403 }
+            );
+          }
           return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
       } else {
@@ -185,6 +198,23 @@ export async function POST(request: Request) {
       );
       if (!allowed) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      if (record?.contentScope === "platform_public") {
+        try {
+          await assertPlatformSuperAdminApiMutation({
+            clerkId: decoded.uid,
+            operation: "platform_content_mutation",
+            request,
+          });
+        } catch (error) {
+          if (error instanceof StepUpRequiredError) {
+            return NextResponse.json(
+              { error: error.message, code: "step_up_required" },
+              { status: 403 }
+            );
+          }
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
       }
       if (record?.contentScope !== "platform_public") {
         const church = record?.churchId

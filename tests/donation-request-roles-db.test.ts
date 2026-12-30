@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { mock } from "node:test";
 import test from "node:test";
 import pg from "pg";
 
@@ -30,6 +31,18 @@ process.env.DONATION_FIELD_KEY = "test-donation-field-key";
 
 const databaseUrl = process.env.DATABASE_URL ?? "";
 const databaseName = new URL(databaseUrl || "postgres:///missing").pathname.replace(/^\//, "");
+
+let currentClerkId: string | null = null;
+mock.module("@clerk/nextjs/server", {
+  namedExports: {
+    auth: async () => ({
+      userId: currentClerkId,
+      factorVerificationAge: [1, -1],
+      sessionClaims: { fva: [1, -1] },
+    }),
+    verifyToken: async () => ({ sub: currentClerkId, fva: [1, -1] }),
+  },
+});
 
 test("donation request roles and UTR report stay inside ebenezer_test", async (t) => {
   assert.equal(databaseName, "ebenezer_test");
@@ -164,6 +177,7 @@ test("donation request roles and UTR report stay inside ebenezer_test", async (t
     );
     await client.query(`delete from donation_requests where organization_id = $1`, [orgId]);
     await client.query(`delete from notifications where organization_id = $1`, [orgId]);
+    await client.query(`delete from security_events where organization_id = $1`, [orgId]);
     await client.query(`delete from donation_verification_events where church_id = $1`, [churchId]);
     await client.query(`delete from donations where church_id = $1 or church_id = $2`, [
       churchId,
@@ -244,6 +258,7 @@ test("donation request roles and UTR report stay inside ebenezer_test", async (t
   );
 
   let createdCampaignId = "";
+  currentClerkId = churchAdmin.clerk_id;
   try {
     createdCampaignId = await createDonationCampaign({
       churchId,
@@ -262,6 +277,7 @@ test("donation request roles and UTR report stay inside ebenezer_test", async (t
   }
   assert.ok(createdCampaignId);
 
+  currentClerkId = member.clerk_id;
   const submitted = await submitChurchDonation({
     campaignId,
     method: "upi_id",
@@ -274,6 +290,7 @@ test("donation request roles and UTR report stay inside ebenezer_test", async (t
   });
   assert.ok(submitted.id);
 
+  currentClerkId = churchAdmin.clerk_id;
   const report = await churchDonationReport({
     clerkId: churchAdmin.clerk_id,
     churchId,
@@ -281,6 +298,7 @@ test("donation request roles and UTR report stay inside ebenezer_test", async (t
   const reported = report.rows.find((row) => row.id === submitted.id);
   assert.equal(reported?.paymentReference, "UTRROLE250");
 
+  currentClerkId = churchAdmin.clerk_id;
   await reviewChurchDonation({
     clerkId: churchAdmin.clerk_id,
     donationId: submitted.id,
@@ -296,7 +314,10 @@ test("donation request roles and UTR report stay inside ebenezer_test", async (t
   assert.equal(verified.rows[0].payment_reference, "UTRROLE250");
 
   await assert.rejects(
-    () => churchDonationReport({ clerkId: outsider.clerk_id, churchId }),
+    () => {
+      currentClerkId = outsider.clerk_id;
+      return churchDonationReport({ clerkId: outsider.clerk_id, churchId });
+    },
     /access/i
   );
 });

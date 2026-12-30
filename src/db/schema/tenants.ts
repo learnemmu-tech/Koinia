@@ -72,6 +72,11 @@ export const users = pgTable(
       .default(
         sql`'{"song":true,"sermon":true,"article":true,"event":true,"donation":true,"prayer":true}'::jsonb`
       ),
+    signupIp: text("signup_ip"),
+    signupIpCapturedAt: timestamp("signup_ip_captured_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     ...timestamps,
   },
   (table) => [

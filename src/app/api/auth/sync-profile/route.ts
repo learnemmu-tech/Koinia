@@ -8,6 +8,7 @@ import { getSuperAdminBootstrapEmail } from "@/lib/auth/platform-role";
 import { getAppUserByClerkId, mapAppUserToProfileWithWebsite } from "@/lib/postgres/app-user";
 import { upsertAppUserFromClerk } from "@/lib/postgres/upsert-app-user";
 import { recordClientConnection } from "@/lib/audit/record-client-connection";
+import { captureSignupIp } from "@/lib/audit/signup-ip";
 import { rateLimitAuthSync } from "@/lib/rate-limit";
 import { timed } from "@/lib/perf";
 
@@ -93,7 +94,11 @@ export async function POST(request: Request) {
   }
 
   if (existing && !mayNeedBootstrap && !needsClerkRefresh) {
-    void recordClientConnection(request, existing).catch(() => undefined);
+    void recordClientConnection(request, existing).catch((error) => {
+      console.error("[api/auth/sync-profile] connection audit failed", {
+        message: error instanceof Error ? error.message : "unknown",
+      });
+    });
     return NextResponse.json(await mapAppUserToProfileWithWebsite(existing));
   }
 
@@ -149,9 +154,19 @@ export async function POST(request: Request) {
     });
   }
 
+  await captureSignupIp({
+    user: { id: syncResult.id, clerkId: syncResult.clerkId },
+    created: syncResult.created,
+    request,
+  });
+
   const latest = await getAppUserByClerkId(uid);
   if (latest) {
-    void recordClientConnection(request, latest).catch(() => undefined);
+    void recordClientConnection(request, latest).catch((error) => {
+      console.error("[api/auth/sync-profile] connection audit failed", {
+        message: error instanceof Error ? error.message : "unknown",
+      });
+    });
   }
   return NextResponse.json(
     latest

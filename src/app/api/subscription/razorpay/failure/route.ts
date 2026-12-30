@@ -6,6 +6,12 @@ import {
   authErrorResponse,
   requireBillingAdmin,
 } from "@/lib/subscription/subscription-api-auth";
+import {
+  maskProviderIdentifier,
+  maybeRecordRepeatedFailure,
+  recordSubscriptionSecurityEventBestEffort,
+  SUBSCRIPTION_SECURITY_EVENTS,
+} from "@/lib/security/subscription-events";
 
 type PaymentFailureDiagnostics = {
   code?: string;
@@ -76,6 +82,26 @@ export async function POST(request: Request) {
     const failed = await failSubscriptionCheckoutAttempt({
       organizationId: auth.organizationId,
       subscriptionId: body.subscriptionId.trim(),
+    });
+    await recordSubscriptionSecurityEventBestEffort({
+      eventType: SUBSCRIPTION_SECURITY_EVENTS.paymentFailed,
+      category: "payment",
+      severity: "important",
+      outcome: "failed",
+      actor: { kind: "authenticated", clerkId: auth.clerkId },
+      organizationId: auth.organizationId,
+      metadata: {
+        razorpaySubscriptionId: maskProviderIdentifier(body.subscriptionId.trim()),
+        razorpayPaymentId: maskProviderIdentifier(diagnostics.paymentId),
+        failureCategory: diagnostics.reason ?? diagnostics.code ?? "payment_failed",
+        checkoutReleased: failed,
+      },
+      request,
+    });
+    await maybeRecordRepeatedFailure({
+      organizationId: auth.organizationId,
+      clerkId: auth.clerkId,
+      request,
     });
 
     return NextResponse.json({

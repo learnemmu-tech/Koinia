@@ -1,28 +1,51 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
+import { auth, reverificationError } from "@clerk/nextjs/server";
 
 import {
   churchDonationReport,
   getChurchDonationSettings,
   inspectChurchQr,
   previewChurchQr,
-  removeChurchQr,
   recordOfflineDonation,
   reviewChurchDonation,
   saveChurchDonationDeclaration,
   saveDonorAcknowledgement,
-  saveChurchQrImage,
-  saveChurchReceivingMethod,
   setCampaignReceivingMethods,
 } from "@/lib/donations/church-receiving";
 import { lookupIfsc } from "@/lib/donations/ifsc-lookup";
 import type { ChurchReceivingMethod } from "@/lib/donations/receiving-validation";
+import {
+  submitQrChange,
+  submitQrRemoval,
+  submitReceivingMethodChange,
+} from "@/lib/security/financial-change";
+import { requireServerStepUp, StepUpRequiredError } from "@/lib/security/step-up";
+import { stepUpRequiresClerkPrompt } from "@/lib/security/step-up-policy";
 
 async function clerkId() {
   const { userId } = await auth();
   if (!userId) throw new Error("Sign in to manage donations.");
   return userId;
+}
+
+async function enforceSensitiveStepUp(operation: string, churchId: string) {
+  try {
+    await requireServerStepUp({
+      clerkId: await clerkId(),
+      operation,
+      churchId,
+    });
+    return null;
+  } catch (error) {
+    if (
+      error instanceof StepUpRequiredError &&
+      stepUpRequiresClerkPrompt(error.reason)
+    ) {
+      return reverificationError("strict");
+    }
+    throw error;
+  }
 }
 
 export async function loadChurchDonationSettings(churchId: string) {
@@ -38,6 +61,8 @@ export async function saveDonationAcknowledgement(churchId: string, message: str
 }
 
 export async function acceptDonationDeclaration(churchId: string) {
+  const prompt = await enforceSensitiveStepUp("receiving_authorization", churchId);
+  if (prompt) return prompt;
   await saveChurchDonationDeclaration({
     clerkId: await clerkId(),
     churchId,
@@ -57,16 +82,22 @@ export async function saveReceivingMethod(input: {
   accountNumber?: string;
   ifscCode?: string;
   branchName?: string;
+  mfaVerified?: unknown;
 }) {
-  return saveChurchReceivingMethod({ ...input, clerkId: await clerkId() });
+  void input.mfaVerified;
+  const prompt = await enforceSensitiveStepUp("receiving_method_change", input.churchId);
+  if (prompt) return prompt;
+  return submitReceivingMethodChange({ ...input, clerkId: await clerkId() });
 }
 
 export async function uploadDonationQr(formData: FormData) {
   const churchId = String(formData.get("churchId") ?? "");
+  const prompt = await enforceSensitiveStepUp("qr_change", churchId);
+  if (prompt) return prompt;
   const file = formData.get("file");
   if (!(file instanceof File)) throw new Error("Choose a QR image.");
   const bytes = Buffer.from(await file.arrayBuffer());
-  return saveChurchQrImage({
+  return submitQrChange({
     clerkId: await clerkId(),
     churchId,
     fileName: file.name,
@@ -100,7 +131,9 @@ export async function loadDonationQrPreview(churchId: string) {
 }
 
 export async function removeDonationQr(churchId: string) {
-  await removeChurchQr(await clerkId(), churchId);
+  const prompt = await enforceSensitiveStepUp("qr_remove", churchId);
+  if (prompt) return prompt;
+  return submitQrRemoval(await clerkId(), churchId);
 }
 
 export async function recordOfflineChurchDonation(input: {
@@ -113,6 +146,8 @@ export async function recordOfflineChurchDonation(input: {
   notes?: string;
   idempotencyKey?: string;
 }) {
+  const prompt = await enforceSensitiveStepUp("donation_record_offline", input.churchId);
+  if (prompt) return prompt;
   return recordOfflineDonation({ ...input, clerkId: await clerkId() });
 }
 
@@ -123,6 +158,11 @@ export async function decideChurchDonation(input: {
   reason?: string;
   verifiedAmount?: number;
 }) {
+  const prompt = await enforceSensitiveStepUp(
+    input.decision === "verified" ? "donation_verify" : "donation_reject",
+    input.churchId
+  );
+  if (prompt) return prompt;
   await reviewChurchDonation({ ...input, clerkId: await clerkId() });
 }
 
@@ -139,5 +179,7 @@ export async function saveCampaignMethods(input: {
   campaignId: string;
   methods: ChurchReceivingMethod[];
 }) {
+  const prompt = await enforceSensitiveStepUp("campaign_methods", input.churchId);
+  if (prompt) return prompt;
   await setCampaignReceivingMethods({ ...input, clerkId: await clerkId() });
 }

@@ -13,6 +13,10 @@ import {
   getAppUserByClerkId,
   type AppUserRow,
 } from "@/lib/postgres/app-user";
+import {
+  readRequestFactorVerificationAge,
+  requireServerStepUp,
+} from "@/lib/security/step-up";
 
 /**
  * Server-only SuperAdmin gate. PostgreSQL `users.platform_role` is the
@@ -33,3 +37,37 @@ export const requirePlatformSuperAdmin = cache(async (): Promise<AppUserRow> => 
 
   return appUser;
 });
+
+/**
+ * Super Admin mutation gate: PostgreSQL platform_role plus recent
+ * second-factor verification. Reads stay on requirePlatformSuperAdmin().
+ */
+export async function requirePlatformSuperAdminMutation(
+  operation: string
+): Promise<AppUserRow> {
+  const admin = await requirePlatformSuperAdmin();
+  await requireServerStepUp({
+    clerkId: admin.clerkId ?? "",
+    policy: "super_admin_mfa",
+    operation,
+  });
+  return admin;
+}
+
+export async function assertPlatformSuperAdminApiMutation(input: {
+  clerkId: string;
+  operation: string;
+  request: Request;
+}): Promise<AppUserRow> {
+  const appUser = await getAppUserByClerkId(input.clerkId);
+  if (!appUser || !isPlatformSuperAdmin(appUser.platformRole)) {
+    throw new Error("Forbidden");
+  }
+  await requireServerStepUp({
+    clerkId: input.clerkId,
+    policy: "super_admin_mfa",
+    operation: input.operation,
+    factorVerificationAge: await readRequestFactorVerificationAge(input.request),
+  });
+  return appUser;
+}

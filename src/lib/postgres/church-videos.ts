@@ -18,6 +18,24 @@ import { TRIAL_EXPIRED_MESSAGE } from "@/lib/subscription/trial";
 import type { ChurchVideo } from "@/types/church-video";
 import type { ShortCategory } from "@/types/video-short";
 
+async function assertPlatformVideoMutation(
+  clerkId: string,
+  request: Request | undefined,
+  operation: string
+) {
+  if (!request) {
+    throw new Error("Forbidden");
+  }
+  const { assertPlatformSuperAdminApiMutation } = await import(
+    "@/lib/auth/require-platform-super-admin"
+  );
+  await assertPlatformSuperAdminApiMutation({
+    clerkId,
+    operation,
+    request,
+  });
+}
+
 type VideoRow = typeof churchVideos.$inferSelect;
 
 async function assertVideoOrganizationWritable(
@@ -169,6 +187,7 @@ export async function createChurchVideo(input: {
   category?: ShortCategory;
   tags?: string[];
   published?: boolean;
+  request?: Request;
 }): Promise<ChurchVideo> {
   const title = input.title.trim();
   if (!title) {
@@ -199,6 +218,11 @@ export async function createChurchVideo(input: {
     if (!isPlatformSuperAdmin(appUser.platformRole)) {
       throw new Error("Forbidden");
     }
+    await assertPlatformVideoMutation(
+      input.clerkId,
+      input.request,
+      "platform_video_create"
+    );
 
     const [inserted] = await db
       .insert(churchVideos)
@@ -274,11 +298,19 @@ export async function updateChurchVideo(input: {
   category?: ShortCategory;
   tags?: string[];
   published?: boolean;
+  request?: Request;
 }): Promise<ChurchVideo> {
   const row = await getChurchVideoById(input.videoId);
   if (!row) throw new Error("Video not found");
 
   await requireManageVideo(input.clerkId, input.email, row);
+  if (row.contentScope === "platform_public") {
+    await assertPlatformVideoMutation(
+      input.clerkId,
+      input.request,
+      "platform_video_mutation"
+    );
+  }
   await assertVideoOrganizationWritable(row.organizationId, row.contentScope);
 
   let externalUrl = row.externalUrl;
@@ -341,10 +373,18 @@ export async function deleteChurchVideo(input: {
   videoId: string;
   clerkId: string;
   email?: string;
+  request?: Request;
 }): Promise<void> {
   const row = await getChurchVideoById(input.videoId);
   if (!row) throw new Error("Video not found");
   await requireManageVideo(input.clerkId, input.email, row);
+  if (row.contentScope === "platform_public") {
+    await assertPlatformVideoMutation(
+      input.clerkId,
+      input.request,
+      "platform_video_delete"
+    );
+  }
   await assertVideoOrganizationWritable(row.organizationId, row.contentScope);
   await db.delete(churchVideos).where(eq(churchVideos.id, row.id));
 }

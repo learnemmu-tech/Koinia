@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { currentUser } from "@clerk/nextjs/server";
+import { headers } from "next/headers";
 
 import { OnboardingFrame } from "@/components/onboarding/onboarding-frame";
+import { captureSignupIp } from "@/lib/audit/signup-ip";
 import { upsertAppUserFromClerk } from "@/lib/postgres/upsert-app-user";
 import { buildNoIndexMetadata } from "@/lib/seo";
 
@@ -19,7 +21,7 @@ export default async function OnboardingLayout({
   if (clerkUser) {
     const email = clerkUser.primaryEmailAddress?.emailAddress?.trim() ?? "";
     if (email) {
-      await upsertAppUserFromClerk({
+      const syncResult = await upsertAppUserFromClerk({
         clerkId: clerkUser.id,
         email,
         firstName: clerkUser.firstName ?? "",
@@ -27,6 +29,13 @@ export default async function OnboardingLayout({
         emailVerified:
           clerkUser.primaryEmailAddress?.verification?.status === "verified",
       }).catch(() => undefined);
+      if (syncResult) {
+        await captureSignupIp({
+          user: { id: syncResult.id, clerkId: syncResult.clerkId },
+          created: syncResult.created,
+          headers: await headers(),
+        });
+      }
     }
   }
 

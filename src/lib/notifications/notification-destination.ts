@@ -112,6 +112,8 @@ export function notificationDestination(input: {
       return id
         ? `/dashboard/content?tab=events&invitation=${encodeURIComponent(id)}`
         : "/dashboard/content?tab=events";
+    case "security":
+      return "/dashboard";
     case "book":
       return heritageOrAppPath(input, "/books", id);
     default:

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { triggerShortPublishedEmails, triggerShortPendingReviewNotifications, triggerShortReviewResultNotification } from "@/lib/email/triggers";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
+import { getShortById } from "@/lib/postgres/shorts";
 import {
   deleteShort,
   getShortForViewer,
@@ -50,6 +51,28 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const { id } = await context.params;
+  const existing = await getShortById(id);
+  if (existing?.contentScope === "platform_public") {
+    try {
+      const { assertPlatformSuperAdminApiMutation } = await import(
+        "@/lib/auth/require-platform-super-admin"
+      );
+      await assertPlatformSuperAdminApiMutation({
+        clerkId: verified.uid,
+        operation: "platform_short_mutation",
+        request,
+      });
+    } catch (error) {
+      const { StepUpRequiredError } = await import("@/lib/security/step-up");
+      if (error instanceof StepUpRequiredError) {
+        return NextResponse.json(
+          { error: error.message, code: "step_up_required" },
+          { status: 403 }
+        );
+      }
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
   let body: Record<string, unknown> = {};
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -188,6 +211,28 @@ export async function DELETE(_request: Request, context: RouteContext) {
   }
 
   const { id } = await context.params;
+  const existing = await getShortById(id);
+  if (existing?.contentScope === "platform_public") {
+    try {
+      const { assertPlatformSuperAdminApiMutation } = await import(
+        "@/lib/auth/require-platform-super-admin"
+      );
+      await assertPlatformSuperAdminApiMutation({
+        clerkId: verified.uid,
+        operation: "platform_short_delete",
+        request: _request,
+      });
+    } catch (error) {
+      const { StepUpRequiredError } = await import("@/lib/security/step-up");
+      if (error instanceof StepUpRequiredError) {
+        return NextResponse.json(
+          { error: error.message, code: "step_up_required" },
+          { status: 403 }
+        );
+      }
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
   try {
     await deleteShort({
       shortId: id,

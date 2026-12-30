@@ -73,6 +73,30 @@ async function authorizeUpload(request: NextRequest, shortId: string) {
     return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   }
 
+  if (short.contentScope === "platform_public") {
+    try {
+      const { assertPlatformSuperAdminApiMutation } = await import(
+        "@/lib/auth/require-platform-super-admin"
+      );
+      await assertPlatformSuperAdminApiMutation({
+        clerkId: verified.uid,
+        operation: "platform_short_upload",
+        request,
+      });
+    } catch (error) {
+      const { StepUpRequiredError } = await import("@/lib/security/step-up");
+      if (error instanceof StepUpRequiredError) {
+        return {
+          error: NextResponse.json(
+            { error: error.message, code: "step_up_required" },
+            { status: 403 }
+          ),
+        };
+      }
+      return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+    }
+  }
+
   if (short.contentScope !== "platform_public" && short.churchId) {
     const allowed = await userCanAccessChurchContent(
       verified.uid,

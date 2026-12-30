@@ -5,6 +5,7 @@ import { revalidateTag } from "next/cache";
 import { after } from "next/server";
 
 import { userCanReviewChurchMemberships } from "@/lib/postgres/session";
+import { requireServerStepUp } from "@/lib/security/step-up";
 
 import {
   createDonationCampaign as insertCampaign,
@@ -35,17 +36,32 @@ async function assertChurchDonationAdmin(
   const { userId } = await auth();
   if (!userId) throw new Error("Sign in to manage donations.");
   if (contentScope === "platform_public") {
-    const { requirePlatformSuperAdmin } = await import(
+    const { requirePlatformSuperAdminMutation } = await import(
       "@/lib/auth/require-platform-super-admin"
     );
-    await requirePlatformSuperAdmin();
+    await requirePlatformSuperAdminMutation("platform_campaign_mutation");
     return;
   }
   if (!churchId?.trim()) throw new Error("You do not have permission to manage donations.");
   const allowed = await userCanReviewChurchMemberships(userId, undefined, churchId);
   if (!allowed) {
+    const { recordDonationSecurityEventBestEffort, DONATION_SECURITY_EVENTS } =
+      await import("@/lib/security/donation-events");
+    await recordDonationSecurityEventBestEffort({
+      eventType: DONATION_SECURITY_EVENTS.unauthorizedCampaign,
+      category: "authorization",
+      severity: "high",
+      outcome: "denied",
+      churchId,
+      metadata: { reason: "unauthorized_or_cross_tenant" },
+    });
     throw new Error("You do not have permission to manage this church's donations.");
   }
+  await requireServerStepUp({
+    clerkId: userId,
+    operation: "donation_campaign_mutation",
+    churchId,
+  });
 }
 
 export async function createDonationCampaign(

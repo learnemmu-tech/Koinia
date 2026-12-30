@@ -15,7 +15,8 @@ export type NotificationContentType =
   | "subscription"
   | "donation_request_submitted"
   | "donation_request_decision"
-  | "event_invitation";
+  | "event_invitation"
+  | "security";
 
 export type FirebaseNotification = {
   id: string;

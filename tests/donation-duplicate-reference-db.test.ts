@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { mock } from "node:test";
 import test from "node:test";
 import pg from "pg";
 
@@ -33,6 +34,17 @@ const databaseName = new URL(databaseUrl || "postgres:///missing").pathname.repl
   /^\//,
   ""
 );
+
+mock.module("@clerk/nextjs/server", {
+  namedExports: {
+    auth: async () => ({
+      userId: null,
+      factorVerificationAge: [1, -1],
+      sessionClaims: { fva: [1, -1] },
+    }),
+    verifyToken: async () => ({ sub: null, fva: [1, -1] }),
+  },
+});
 
 test("duplicate payment references stay church-scoped and uncredited", async (t) => {
   assert.equal(databaseName, "ebenezer_test");

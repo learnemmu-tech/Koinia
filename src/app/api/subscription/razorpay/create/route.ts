@@ -12,6 +12,7 @@ import {
 } from "@/lib/payments/razorpay-subscriptions";
 import { deferredSubscriptionStart } from "@/lib/subscription/billing-eligibility";
 import { getAppUserByClerkId } from "@/lib/postgres/app-user";
+import { verifyBearerToken } from "@/lib/email/verify-auth";
 import {
   getOrganizationSubscription,
   resolveOpenRazorpayBilling,
@@ -36,6 +37,13 @@ import {
   authErrorResponse,
   requireBillingAdmin,
 } from "@/lib/subscription/subscription-api-auth";
+import {
+  maskProviderIdentifier,
+  maybeRecordRepeatedCheckout,
+  recordSubscriptionSecurityEventBestEffort,
+  SUBSCRIPTION_SECURITY_EVENTS,
+} from "@/lib/security/subscription-events";
+import { expectedPlanAmountPaise, getRazorpayPlanId } from "@/lib/subscription/razorpay-plan-ids";
 
 async function resolvePayerPrefill(clerkId: string) {
   const appUser = await getAppUserByClerkId(clerkId);
@@ -72,6 +80,7 @@ export async function POST(request: Request) {
   let organizationId: string | undefined;
   let planId: "starter" | "professional" | undefined;
   let billingInterval: "monthly" | "yearly" = "monthly";
+  let clerkId: string | undefined;
   try {
     const body = (await request.json().catch(() => ({}))) as {
       planId?: string;
@@ -80,20 +89,107 @@ export async function POST(request: Request) {
       billingInterval?: string;
     };
     if (body.planId !== "starter" && body.planId !== "professional") {
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.planValidationFailed,
+        category: "subscription",
+        severity: "high",
+        outcome: "denied",
+        actor: { kind: "anonymous" },
+        metadata: { failureCategory: "unsupported_plan" },
+        request,
+      });
       return NextResponse.json({ error: "Unsupported subscription plan." }, { status: 400 });
     }
     planId = body.planId;
     billingInterval = body.billingInterval === "yearly" ? "yearly" : "monthly";
 
-    const auth = await requireBillingAdmin(request, body.organizationId);
+    let auth: Awaited<ReturnType<typeof requireBillingAdmin>>;
+    try {
+      auth = await requireBillingAdmin(request, body.organizationId);
+    } catch (error) {
+      const decoded = await verifyBearerToken(request).catch(() => null);
+      const actorUser = decoded ? await getAppUserByClerkId(decoded.uid) : null;
+      const requested = body.organizationId?.trim() || "";
+      const crossTenant = Boolean(
+        actorUser?.organizationId &&
+          requested &&
+          actorUser.organizationId !== requested
+      );
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: crossTenant
+          ? SUBSCRIPTION_SECURITY_EVENTS.crossTenantAccessDenied
+          : SUBSCRIPTION_SECURITY_EVENTS.unauthorizedCheckoutAttempt,
+        category: "authorization",
+        severity: "high",
+        outcome: "denied",
+        actor: decoded
+          ? { kind: "authenticated", clerkId: decoded.uid }
+          : { kind: "anonymous" },
+        organizationId: actorUser?.organizationId ?? null,
+        metadata: {
+          failureCategory: error instanceof Error ? error.message : "unauthorized",
+          requestedPlan: planId,
+          billingInterval,
+        },
+        request,
+      });
+      throw error;
+    }
     organizationId = auth.organizationId;
+    clerkId = auth.clerkId;
     const rateLimit = await rateLimitSubscriptionRequest(auth.appUserId);
     if (!rateLimit.allowed) {
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.checkoutRateLimited,
+        category: "subscription",
+        severity: "high",
+        outcome: "denied",
+        actor: { kind: "authenticated", clerkId: auth.clerkId },
+        organizationId: auth.organizationId,
+        metadata: { requestedPlan: planId, billingInterval },
+        request,
+      });
       return NextResponse.json(
         { error: "Too many subscription attempts. Please try again later." },
         { status: 429 }
       );
     }
+
+    let resolvedPlanId: string | null = null;
+    let expectedAmount: number | null = null;
+    try {
+      const resolved = getRazorpayPlanId(planId, billingInterval);
+      resolvedPlanId = resolved.razorpayPlanId;
+      expectedAmount = expectedPlanAmountPaise(
+        planId,
+        billingInterval,
+        resolved.campaign
+      );
+    } catch {
+      resolvedPlanId = null;
+    }
+
+    await recordSubscriptionSecurityEventBestEffort({
+      eventType: SUBSCRIPTION_SECURITY_EVENTS.checkoutInitiated,
+      category: "subscription",
+      severity: "routine",
+      outcome: "success",
+      actor: { kind: "authenticated", clerkId: auth.clerkId },
+      organizationId: auth.organizationId,
+      metadata: {
+        requestedPlan: planId,
+        billingInterval,
+        resolvedPlanId: maskProviderIdentifier(resolvedPlanId),
+        expectedAmount,
+        currency: "INR",
+      },
+      request,
+    });
+    await maybeRecordRepeatedCheckout({
+      organizationId: auth.organizationId,
+      clerkId: auth.clerkId,
+      request,
+    });
 
     const existing = await getOrganizationSubscription(auth.organizationId);
     let startAt: number | undefined;
@@ -152,6 +248,24 @@ export async function POST(request: Request) {
       planId,
     });
     attemptId = claim.attempt.id;
+    if (claim.kind === "reuse" || claim.kind === "conflict" || claim.kind === "already_active") {
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.repeatedCheckoutAttempt,
+        category: "subscription",
+        severity: "important",
+        outcome: "detected",
+        actor: { kind: "authenticated", clerkId: auth.clerkId },
+        organizationId: auth.organizationId,
+        entityType: "subscription_checkout_attempt",
+        entityId: attemptId,
+        metadata: {
+          claimKind: claim.kind,
+          requestedPlan: planId,
+          billingInterval,
+        },
+        request,
+      });
+    }
     const prefill = await resolvePayerPrefill(auth.clerkId);
     const existingCustomerId = existing?.razorpayCustomerId ?? null;
     let customerId: string | null = null;
@@ -251,10 +365,37 @@ export async function POST(request: Request) {
       );
     }
 
-    await validateRazorpayCheckoutPlan({
-      planId,
-      billingInterval,
-    });
+    try {
+      await validateRazorpayCheckoutPlan({
+        planId,
+        billingInterval,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const amountFailed = /amount does not match/i.test(message);
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: amountFailed
+          ? SUBSCRIPTION_SECURITY_EVENTS.amountValidationFailed
+          : SUBSCRIPTION_SECURITY_EVENTS.planValidationFailed,
+        category: "subscription",
+        severity: "high",
+        outcome: "denied",
+        actor: { kind: "authenticated", clerkId: auth.clerkId },
+        organizationId: auth.organizationId,
+        entityType: "subscription_checkout_attempt",
+        entityId: attemptId,
+        metadata: {
+          requestedPlan: planId,
+          billingInterval,
+          resolvedPlanId: maskProviderIdentifier(resolvedPlanId),
+          expectedAmount,
+          currency: "INR",
+          failureCategory: amountFailed ? "amount_mismatch" : "plan_mismatch",
+        },
+        request,
+      });
+      throw error;
+    }
 
     const createGate = await confirmCheckoutCreateAllowed({
       organizationId: auth.organizationId,
@@ -307,6 +448,23 @@ export async function POST(request: Request) {
     });
     rollbackHandled = true;
     if (!persisted.persisted) {
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.checkoutUnknownOutcome,
+        category: "subscription",
+        severity: "high",
+        outcome: "failed",
+        actor: { kind: "authenticated", clerkId: auth.clerkId },
+        organizationId: auth.organizationId,
+        entityType: "subscription_checkout_attempt",
+        entityId: attemptId,
+        metadata: {
+          requestedPlan: planId,
+          billingInterval,
+          razorpaySubscriptionId: maskProviderIdentifier(subscription.id),
+          failureCategory: "persist_unconfirmed",
+        },
+        request,
+      });
       return NextResponse.json(
         {
           mode: "pending",
@@ -320,6 +478,27 @@ export async function POST(request: Request) {
       );
     }
     checkoutPersisted = true;
+
+    await recordSubscriptionSecurityEventBestEffort({
+      eventType: SUBSCRIPTION_SECURITY_EVENTS.checkoutCreated,
+      category: "subscription",
+      severity: "important",
+      outcome: "success",
+      actor: { kind: "authenticated", clerkId: auth.clerkId },
+      organizationId: auth.organizationId,
+      entityType: "subscription_checkout_attempt",
+      entityId: attemptId,
+      metadata: {
+        requestedPlan: planId,
+        billingInterval,
+        resolvedPlanId: maskProviderIdentifier(subscription.plan_id),
+        expectedAmount,
+        currency: "INR",
+        razorpaySubscriptionId: maskProviderIdentifier(subscription.id),
+        outcome: "created",
+      },
+      request,
+    });
 
     return NextResponse.json({
       mode: "checkout",
@@ -349,6 +528,25 @@ export async function POST(request: Request) {
       });
       if (recovered.persisted) {
         checkoutPersisted = true;
+        await recordSubscriptionSecurityEventBestEffort({
+          eventType: SUBSCRIPTION_SECURITY_EVENTS.checkoutCreated,
+          category: "subscription",
+          severity: "important",
+          outcome: "success",
+          actor: clerkId
+            ? { kind: "authenticated", clerkId }
+            : { kind: "anonymous" },
+          organizationId,
+          entityType: "subscription_checkout_attempt",
+          entityId: attemptId,
+          metadata: {
+            requestedPlan: planId,
+            billingInterval,
+            razorpaySubscriptionId: maskProviderIdentifier(createdSubscriptionId),
+            outcome: "created",
+          },
+          request,
+        });
         return NextResponse.json({
           mode: "checkout",
           key: getRazorpayPublicKey(),
@@ -358,6 +556,25 @@ export async function POST(request: Request) {
         });
       }
       await markSubscriptionCheckoutUncertain(attemptId);
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.checkoutUnknownOutcome,
+        category: "subscription",
+        severity: "high",
+        outcome: "failed",
+        actor: clerkId
+          ? { kind: "authenticated", clerkId }
+          : { kind: "anonymous" },
+        organizationId,
+        entityType: "subscription_checkout_attempt",
+        entityId: attemptId,
+        metadata: {
+          requestedPlan: planId,
+          billingInterval,
+          razorpaySubscriptionId: maskProviderIdentifier(createdSubscriptionId),
+          failureCategory: "persist_unconfirmed",
+        },
+        request,
+      });
       return NextResponse.json(
         {
           mode: "pending",
@@ -373,6 +590,24 @@ export async function POST(request: Request) {
     if (attemptId && !checkoutPersisted) {
       if (createIssued && isUncertainProviderCreateFailure(error)) {
         await markSubscriptionCheckoutUncertain(attemptId);
+        await recordSubscriptionSecurityEventBestEffort({
+          eventType: SUBSCRIPTION_SECURITY_EVENTS.checkoutUnknownOutcome,
+          category: "subscription",
+          severity: "high",
+          outcome: "failed",
+          actor: clerkId
+            ? { kind: "authenticated", clerkId }
+            : { kind: "anonymous" },
+          organizationId: organizationId ?? null,
+          entityType: "subscription_checkout_attempt",
+          entityId: attemptId,
+          metadata: {
+            requestedPlan: planId ?? null,
+            billingInterval,
+            failureCategory: "unknown_provider_create",
+          },
+          request,
+        });
         return NextResponse.json(
           {
             mode: "pending",
@@ -382,6 +617,24 @@ export async function POST(request: Request) {
         );
       }
       await markSubscriptionCheckoutFailed(attemptId);
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.checkoutFailed,
+        category: "subscription",
+        severity: "important",
+        outcome: "failed",
+        actor: clerkId
+          ? { kind: "authenticated", clerkId }
+          : { kind: "anonymous" },
+        organizationId: organizationId ?? null,
+        entityType: "subscription_checkout_attempt",
+        entityId: attemptId,
+        metadata: {
+          requestedPlan: planId ?? null,
+          billingInterval,
+          failureCategory: "provider_create_failed",
+        },
+        request,
+      });
     }
     const authError = authErrorResponse(error);
     if (authError.status !== 403 || authError.error !== "Unable to authorize billing action.") {

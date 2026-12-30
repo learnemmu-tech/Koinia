@@ -59,7 +59,22 @@ export async function loadChurchDonationsForAdmin(
     appUser.email,
     query.churchId
   );
-  if (!allowed) throw new DonationRecordAccessError();
+  if (!allowed) {
+    const { recordDonationSecurityEventBestEffort } = await import(
+      "@/lib/security/donation-events"
+    );
+    await recordDonationSecurityEventBestEffort({
+      eventType: "donation.cross_tenant_access_denied",
+      category: "authorization",
+      severity: "high",
+      outcome: "denied",
+      clerkId,
+      organizationId: church.organizationId,
+      churchId: church.id,
+      metadata: { reason: "cross_tenant_or_unauthorized" },
+    });
+    throw new DonationRecordAccessError();
+  }
   return listDonations({
     contentMode: "tenant",
     organizationId: church.organizationId,

@@ -1,7 +1,11 @@
 import "server-only";
 
-import { cookies } from "next/headers";
-import { auth, clerkClient, verifyToken } from "@clerk/nextjs/server";
+import { clerkClient } from "@clerk/nextjs/server";
+
+import {
+  AuthContextConflictError,
+  resolveRequestIdentity,
+} from "@/lib/auth/request-identity";
 
 export type VerifiedAuthUser = {
   uid: string;
@@ -51,85 +55,15 @@ export async function getClerkIdentity(
   return identityFromUserId(userId);
 }
 
-function emailFromClaims(claims: unknown): string | undefined {
-  if (!claims || typeof claims !== "object") return undefined;
-  const record = claims as Record<string, unknown>;
-  if (typeof record.email === "string") return record.email;
-  if (typeof record.primary_email_address === "string") {
-    return record.primary_email_address;
-  }
-  return undefined;
-}
-
-const verifiedTokenInflight = new Map<string, Promise<VerifiedAuthUser | null>>();
-
-async function userFromJwt(
-  token: string,
-  secretKey: string
-): Promise<VerifiedAuthUser | null> {
-  const pending = verifiedTokenInflight.get(token);
-  if (pending) return pending;
-
-  const verification = (async (): Promise<VerifiedAuthUser | null> => {
-    try {
-      const payload = await verifyToken(token, { secretKey });
-      const uid = payload.sub;
-      if (!uid) return null;
-      return { uid, email: emailFromClaims(payload) };
-    } catch {
-      return null;
-    } finally {
-      verifiedTokenInflight.delete(token);
-    }
-  })();
-
-  verifiedTokenInflight.set(token, verification);
-  return verification;
-}
-
-async function userFromSessionCookie(
-  secretKey: string
-): Promise<VerifiedAuthUser | null> {
-  try {
-    const store = await cookies();
-    const session =
-      store.get("__session")?.value ||
-      store.getAll().find((cookie) => cookie.name.startsWith("__session"))
-        ?.value;
-    if (!session) return null;
-    return userFromJwt(session, secretKey);
-  } catch {
-    return null;
-  }
-}
-
 export async function verifyBearerToken(
   request: Request
 ): Promise<VerifiedAuthUser | null> {
-  const secretKey = process.env.CLERK_SECRET_KEY;
-  const authHeader = request.headers.get("Authorization");
-
-  if (authHeader?.startsWith("Bearer ") && secretKey) {
-    const token = authHeader.slice("Bearer ".length);
-    const fromBearer = await userFromJwt(token, secretKey);
-    if (fromBearer) return fromBearer;
-  }
-
-  // Prefer the session cookie before Clerk `auth()`, which can fail closed when
-  // an expired Authorization header is still present.
-  if (secretKey) {
-    const fromCookie = await userFromSessionCookie(secretKey);
-    if (fromCookie) return fromCookie;
-  }
-
   try {
-    const { userId, sessionClaims } = await auth();
-    if (userId) {
-      return { uid: userId, email: emailFromClaims(sessionClaims) };
-    }
-  } catch {
-    // Invalid or expired Authorization must not block a valid Clerk cookie session.
+    const identity = await resolveRequestIdentity(request);
+    if (!identity) return null;
+    return { uid: identity.uid, email: identity.email };
+  } catch (error) {
+    if (error instanceof AuthContextConflictError) return null;
+    return null;
   }
-
-  return null;
 }

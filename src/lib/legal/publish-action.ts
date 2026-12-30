@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requirePlatformSuperAdmin } from "@/lib/auth/require-platform-super-admin";
+import { requirePlatformSuperAdminMutation } from "@/lib/auth/require-platform-super-admin";
 import { publishLegalDraft } from "@/lib/legal/repository";
 
 export async function publishLegalDraftAction(formData: FormData) {
-  const admin = await requirePlatformSuperAdmin();
+  const admin = await requirePlatformSuperAdminMutation("legal_content_publish");
   const result = await publishLegalDraft({
     slug: String(formData.get("slug") ?? ""),
     versionLabel: String(formData.get("versionLabel") ?? ""),

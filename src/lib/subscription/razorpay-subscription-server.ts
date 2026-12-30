@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { db, getPool } from "@/db";
 import { createHash } from "crypto";
 import {
+  billingReceipts,
   subscriptionCheckoutAttempts,
   subscriptions,
   subscriptionWebhookEvents,
@@ -46,6 +47,11 @@ import {
   UNCERTAIN_CHECKOUT_STATUS,
   type ProviderLookup,
 } from "@/lib/subscription/checkout-claim";
+import {
+  maskProviderIdentifier,
+  recordSubscriptionSecurityEventBestEffort,
+  SUBSCRIPTION_SECURITY_EVENTS,
+} from "@/lib/security/subscription-events";
 import {
   canGrantOrphanCreate,
   checkoutRecoveryKind,
@@ -1197,6 +1203,40 @@ async function activateCheckoutAttempt({
     periodStart: mapRazorpayPeriodDate(subscription.current_start),
     periodEnd: mapRazorpayPeriodDate(subscription.current_end),
   });
+  await recordSubscriptionSecurityEventBestEffort({
+    eventType: SUBSCRIPTION_SECURITY_EVENTS.activated,
+    category: "subscription",
+    severity: "important",
+    outcome: "success",
+    actor: { kind: "system", systemActor: "system.job" },
+    organizationId: attempt.organizationId,
+    entityType: "subscription",
+    entityId: attempt.organizationId,
+    metadata: {
+      checkoutAttemptId: attempt.id,
+      razorpaySubscriptionId: maskProviderIdentifier(subscription.id),
+      planId: attempt.planId,
+      billingInterval: interval,
+      subscriptionState: "active",
+      entitlementResult: "granted",
+    },
+    once: false,
+  });
+  await recordSubscriptionSecurityEventBestEffort({
+    eventType: SUBSCRIPTION_SECURITY_EVENTS.entitlementChanged,
+    category: "subscription",
+    severity: "important",
+    outcome: "success",
+    actor: { kind: "system", systemActor: "system.job" },
+    organizationId: attempt.organizationId,
+    entityType: "subscription",
+    entityId: attempt.organizationId,
+    metadata: {
+      razorpaySubscriptionId: maskProviderIdentifier(subscription.id),
+      entitlementResult: "granted",
+      subscriptionState: "active",
+    },
+  });
   await notifySubscriptionPayments({
     organizationId: attempt.organizationId,
     invoices,
@@ -1665,6 +1705,49 @@ async function applyRazorpaySubscriptionEventUnlocked(
     })
     .where(eq(subscriptions.razorpaySubscriptionId, trusted.id));
 
+  if (row.status !== localStatus || row.planId !== planId) {
+    await recordSubscriptionSecurityEventBestEffort({
+      eventType: SUBSCRIPTION_SECURITY_EVENTS.entitlementChanged,
+      category: "subscription",
+      severity: "important",
+      outcome: "success",
+      actor: { kind: "system", systemActor: "system.job" },
+      organizationId: row.organizationId,
+      entityType: "subscription",
+      entityId: row.organizationId,
+      metadata: {
+        razorpaySubscriptionId: maskProviderIdentifier(trusted.id),
+        previousState: row.status,
+        subscriptionState: localStatus,
+        previousPlan: row.planId,
+        planId,
+        entitlementResult: localStatus,
+      },
+    });
+  }
+  if (localStatus === "active" && isPaidPlan(planId)) {
+    await recordSubscriptionSecurityEventBestEffort({
+      eventType: alreadyPaid
+        ? SUBSCRIPTION_SECURITY_EVENTS.renewed
+        : SUBSCRIPTION_SECURITY_EVENTS.activated,
+      category: "subscription",
+      severity: "important",
+      outcome: "success",
+      actor: { kind: "system", systemActor: "system.job" },
+      organizationId: row.organizationId,
+      entityType: "subscription",
+      entityId: row.organizationId,
+      metadata: {
+        razorpaySubscriptionId: maskProviderIdentifier(trusted.id),
+        planId,
+        billingInterval,
+        subscriptionState: localStatus,
+        entitlementResult: "granted",
+        providerEventType: eventType,
+      },
+    });
+  }
+
   if (isPaidPlan(planId)) {
     await recordPaidRazorpayInvoices({
       organizationId: row.organizationId,
@@ -1794,7 +1877,108 @@ async function reconcileScheduledPlanChange({
   await applyRazorpaySubscriptionEvent(live, "subscription.charged");
 }
 
+async function observeReconciliationDiscrepancies(organizationId: string) {
+  const row = await getOrganizationSubscription(organizationId);
+  if (!row?.razorpaySubscriptionId) return;
+  let live: RazorpaySubscriptionResponse;
+  try {
+    live = await fetchRazorpaySubscription(row.razorpaySubscriptionId);
+  } catch {
+    return;
+  }
+  const mismatches: string[] = [];
+  if (live.id !== row.razorpaySubscriptionId) {
+    mismatches.push("subscription_id_mismatch");
+  }
+  const livePlan = getPlanIdFromRazorpayPlanId(live.plan_id);
+  if (livePlan && row.planId !== livePlan) {
+    mismatches.push("plan_mismatch");
+  }
+  const liveInterval = await billingIntervalForPlan(live.plan_id).catch(() => null);
+  if (liveInterval && row.billingInterval && row.billingInterval !== liveInterval) {
+    mismatches.push("interval_mismatch");
+  }
+  const paidLocal = hasActivePaidEntitlement({
+    planId: row.planId,
+    status: row.status,
+    trialStart: row.trialStart?.getTime(),
+    trialEnd: row.trialEnd?.getTime(),
+    currentPeriodEnd: row.currentPeriodEnd?.getTime(),
+    cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+  });
+  let hasPaidCharge = false;
+  try {
+    const confirmed = await confirmedSubscription(live, { requireInvoices: true });
+    hasPaidCharge = confirmed.hasPaidCharge;
+    if (paidLocal && !grantsPaidAccess(confirmed.subscription, confirmed.hasPaidCharge)) {
+      mismatches.push("local_active_without_paid_evidence");
+    }
+    if (
+      grantsPaidAccess(confirmed.subscription, confirmed.hasPaidCharge) &&
+      row.status !== "active" &&
+      row.status !== "incomplete"
+    ) {
+      mismatches.push("paid_provider_with_inactive_local_state");
+    }
+    if (grantsPaidAccess(confirmed.subscription, confirmed.hasPaidCharge)) {
+      const paidInvoice = confirmed.invoices.find(
+        (invoice) => invoice.status === "paid" && invoice.payment_id
+      );
+      if (paidInvoice?.payment_id) {
+        const receipts = await db
+          .select({ id: billingReceipts.id })
+          .from(billingReceipts)
+          .where(
+            and(
+              eq(billingReceipts.organizationId, organizationId),
+              eq(billingReceipts.providerPaymentId, paidInvoice.payment_id)
+            )
+          )
+          .limit(1);
+        if (receipts.length === 0) {
+          mismatches.push("paid_provider_missing_local_receipt");
+        }
+      }
+    }
+  } catch {
+    return;
+  }
+  const entitled = hasActivePaidEntitlement({
+    planId: row.planId,
+    status: row.status,
+    trialStart: row.trialStart?.getTime(),
+    trialEnd: row.trialEnd?.getTime(),
+    currentPeriodEnd: row.currentPeriodEnd?.getTime(),
+    cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+  });
+  if (entitled && row.status !== "active" && row.planId !== "free") {
+    mismatches.push("entitlement_inconsistent_with_subscription_state");
+  }
+  if (!paidLocal && row.status === "active" && isPaidPlan(row.planId) && !hasPaidCharge) {
+    mismatches.push("entitlement_inconsistent_with_subscription_state");
+  }
+  if (mismatches.length === 0) return;
+  await recordSubscriptionSecurityEventBestEffort({
+    eventType: SUBSCRIPTION_SECURITY_EVENTS.reconciliationMismatch,
+    category: "subscription",
+    severity: "critical",
+    outcome: "detected",
+    actor: { kind: "system", systemActor: "system.job" },
+    organizationId,
+    entityType: "subscription",
+    entityId: organizationId,
+    metadata: {
+      mismatches,
+      localStatus: row.status,
+      localPlan: row.planId,
+      providerStatus: live.status,
+      razorpaySubscriptionId: maskProviderIdentifier(row.razorpaySubscriptionId),
+    },
+  });
+}
+
 export async function reconcileOrganizationBilling(organizationId: string) {
+  await observeReconciliationDiscrepancies(organizationId);
   const row = await getOrganizationSubscription(organizationId);
   const [attempt] = await db
     .select()

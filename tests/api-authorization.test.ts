@@ -374,4 +374,44 @@ test("cron routes accept the configured secret and reject a wrong secret", async
     })
   );
   assert.notEqual(allowed.status, 401);
+
+  const { GET: securityCron } = await import(
+    "../src/app/api/cron/security-notifications/route.ts"
+  );
+  const securityDenied = await securityCron(
+    new Request("http://localhost/api/cron/security-notifications", {
+      headers: { authorization: "Bearer wrong-secret" },
+    })
+  );
+  assert.equal(securityDenied.status, 401);
+
+  const { GET: archiveCron } = await import(
+    "../src/app/api/cron/audit-archive/route.ts"
+  );
+  const archiveDenied = await archiveCron(
+    new Request("http://localhost/api/cron/audit-archive", {
+      headers: { authorization: "Bearer wrong-secret" },
+    })
+  );
+  assert.equal(archiveDenied.status, 401);
+
+  const { GET: archiveVerifyCron } = await import(
+    "../src/app/api/cron/audit-archive-verify/route.ts"
+  );
+  const archiveVerifyDenied = await archiveVerifyCron(
+    new Request("http://localhost/api/cron/audit-archive-verify", {
+      headers: { authorization: "Bearer wrong-secret" },
+    })
+  );
+  assert.equal(archiveVerifyDenied.status, 401);
+
+  const { GET: anomalyCron } = await import(
+    "../src/app/api/cron/security-anomalies/route.ts"
+  );
+  const anomalyDenied = await anomalyCron(
+    new Request("http://localhost/api/cron/security-anomalies", {
+      headers: { authorization: "Bearer wrong-secret" },
+    })
+  );
+  assert.equal(anomalyDenied.status, 401);
 });

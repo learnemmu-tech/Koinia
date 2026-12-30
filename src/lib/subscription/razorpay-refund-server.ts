@@ -33,6 +33,13 @@ import {
   type RazorpayAdjustmentEvent,
   type ReceiptFinancialState,
 } from "@/lib/subscription/razorpay-refund-policy";
+import {
+  disputeEventTypeFor,
+  maskProviderIdentifier,
+  recordSubscriptionSecurityEventBestEffort,
+  refundEventTypeFor,
+  SUBSCRIPTION_SECURITY_EVENTS,
+} from "@/lib/security/subscription-events";
 
 async function getOrganizationSubscription(organizationId: string) {
   const [row] = await db
@@ -364,6 +371,32 @@ export async function applyRazorpayRefundOrDisputeEvent(
   }
   if (!subscriptionRow?.razorpaySubscriptionId) return "ignored";
 
+  const observedRefund = refundEventTypeFor(event.event);
+  const observedDispute = disputeEventTypeFor(event.event);
+  if (observedRefund || observedDispute) {
+    await recordSubscriptionSecurityEventBestEffort({
+      eventType: observedRefund ?? observedDispute!,
+      category: observedRefund ? "refund" : "dispute",
+      severity:
+        event.event === "payment.dispute.created" ||
+        event.event === "payment.dispute.lost"
+          ? "critical"
+          : "high",
+      outcome: event.event === "refund.failed" ? "failed" : "detected",
+      actor: { kind: "system", systemActor: "webhook.razorpay" },
+      organizationId: subscriptionRow.organizationId,
+      entityType: "billing_receipt",
+      entityId: paymentId,
+      metadata: {
+        razorpayPaymentId: maskProviderIdentifier(paymentId),
+        razorpaySubscriptionId: maskProviderIdentifier(
+          subscriptionRow.razorpaySubscriptionId
+        ),
+        providerEventType: event.event,
+      },
+    });
+  }
+
   let paymentAmount = payment?.amount ?? receipt?.amountMinor ?? 0;
   let amountRefunded = payment?.amount_refunded ?? 0;
   let paymentRefundStatus = payment?.refund_status ?? null;
@@ -459,6 +492,7 @@ export async function applyRazorpayRefundOrDisputeEvent(
     const holds = billingHoldSuspendsAccess(
       serializeReceiptFinancialState({ ...nextState, unresolved: false })
     );
+    const previousStatus = subscriptionRow.status;
     await applyEntitlementForPeriod({
       period,
       shouldSuspend: holds,
@@ -466,6 +500,44 @@ export async function applyRazorpayRefundOrDisputeEvent(
       organizationId: subscriptionRow.organizationId,
       razorpaySubscriptionId: subscriptionRow.razorpaySubscriptionId,
     });
+    const after = await getOrganizationSubscription(subscriptionRow.organizationId);
+    if (holds && previousStatus === "active" && after?.status === "incomplete") {
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.entitlementSuspended,
+        category: "subscription",
+        severity: "critical",
+        outcome: "success",
+        actor: { kind: "system", systemActor: "webhook.razorpay" },
+        organizationId: subscriptionRow.organizationId,
+        metadata: {
+          razorpaySubscriptionId: maskProviderIdentifier(
+            subscriptionRow.razorpaySubscriptionId
+          ),
+          entitlementResult: "suspended",
+        },
+      });
+    }
+    if (
+      event.event === "refund.failed" &&
+      !holds &&
+      previousStatus !== "active" &&
+      after?.status === "active"
+    ) {
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.entitlementRestored,
+        category: "subscription",
+        severity: "important",
+        outcome: "success",
+        actor: { kind: "system", systemActor: "webhook.razorpay" },
+        organizationId: subscriptionRow.organizationId,
+        metadata: {
+          razorpaySubscriptionId: maskProviderIdentifier(
+            subscriptionRow.razorpaySubscriptionId
+          ),
+          entitlementResult: "restored",
+        },
+      });
+    }
     return "applied";
   }
 
@@ -495,6 +567,7 @@ export async function applyRazorpayRefundOrDisputeEvent(
     const holds = billingHoldSuspendsAccess(
       serializeReceiptFinancialState({ ...nextState, unresolved: false })
     );
+    const previousStatus = subscriptionRow.status;
     await applyEntitlementForPeriod({
       period,
       shouldSuspend: holds,
@@ -502,6 +575,60 @@ export async function applyRazorpayRefundOrDisputeEvent(
       organizationId: subscriptionRow.organizationId,
       razorpaySubscriptionId: subscriptionRow.razorpaySubscriptionId,
     });
+    if (event.event === "payment.dispute.lost") {
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.chargebackDetected,
+        category: "dispute",
+        severity: "critical",
+        outcome: "detected",
+        actor: { kind: "system", systemActor: "webhook.razorpay" },
+        organizationId: subscriptionRow.organizationId,
+        metadata: {
+          razorpayPaymentId: maskProviderIdentifier(paymentId),
+          razorpaySubscriptionId: maskProviderIdentifier(
+            subscriptionRow.razorpaySubscriptionId
+          ),
+        },
+      });
+    }
+    const after = await getOrganizationSubscription(subscriptionRow.organizationId);
+    if (holds && previousStatus === "active" && after?.status === "incomplete") {
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.entitlementSuspended,
+        category: "subscription",
+        severity: "critical",
+        outcome: "success",
+        actor: { kind: "system", systemActor: "webhook.razorpay" },
+        organizationId: subscriptionRow.organizationId,
+        metadata: {
+          razorpaySubscriptionId: maskProviderIdentifier(
+            subscriptionRow.razorpaySubscriptionId
+          ),
+          entitlementResult: "suspended",
+        },
+      });
+    }
+    if (
+      effect === "restore" &&
+      !holds &&
+      previousStatus !== "active" &&
+      after?.status === "active"
+    ) {
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.entitlementRestored,
+        category: "subscription",
+        severity: "important",
+        outcome: "success",
+        actor: { kind: "system", systemActor: "webhook.razorpay" },
+        organizationId: subscriptionRow.organizationId,
+        metadata: {
+          razorpaySubscriptionId: maskProviderIdentifier(
+            subscriptionRow.razorpaySubscriptionId
+          ),
+          entitlementResult: "restored",
+        },
+      });
+    }
     return "applied";
   }
 

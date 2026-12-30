@@ -18,6 +18,14 @@ import { getAppUserByClerkId } from "@/lib/postgres/app-user";
 import { userCanReviewChurchMemberships } from "@/lib/postgres/session";
 import { churches } from "@/db/schema/tenants";
 import { putObjectBytes, createPresignedGetUrl, deleteStoredObject } from "@/lib/storage/s3";
+import { deleteStoredObjectRecord } from "@/lib/storage/stored-objects";
+import {
+  DONATION_SECURITY_EVENTS,
+  recordDonationSecurityEvent,
+  recordDonationSecurityEventBestEffort,
+} from "@/lib/security/donation-events";
+import { clerkIdFromSession } from "@/lib/security/request-context";
+import { requireServerStepUp } from "@/lib/security/step-up";
 
 import { decodeUpiQrImage } from "./upi-qr";
 import {
@@ -49,11 +57,27 @@ export class DonationAccessError extends Error {
   }
 }
 
-async function requireManager(clerkId: string, churchId: string) {
+async function requireManager(
+  clerkId: string,
+  churchId: string,
+  denialEvent: string = DONATION_SECURITY_EVENTS.unauthorizedReceiving
+) {
   const user = await getAppUserByClerkId(clerkId);
-  if (!user) throw new DonationAccessError();
-  const allowed = await userCanReviewChurchMemberships(clerkId, user.email, churchId);
-  if (!allowed) throw new DonationAccessError();
+  const allowed = user
+    ? await userCanReviewChurchMemberships(clerkId, user.email, churchId)
+    : false;
+  if (!user || !allowed) {
+    await recordDonationSecurityEventBestEffort({
+      eventType: denialEvent,
+      category: "authorization",
+      severity: "high",
+      outcome: "denied",
+      clerkId,
+      churchId,
+      metadata: { reason: "unauthorized_or_cross_tenant" },
+    });
+    throw new DonationAccessError();
+  }
   const [church] = await db
     .select({
       id: churches.id,
@@ -179,41 +203,72 @@ export async function saveChurchDonationDeclaration(input: {
   if (!input.accepted) {
     throw new Error("The church must confirm it is authorized to receive donations.");
   }
-  await db
-    .insert(churchDonationProfiles)
-    .values({
-      churchId: church.id,
-      organizationId: church.organizationId,
-      authorizedDeclaration: true,
-      declarationAcceptedAt: new Date(),
-      declarationAcceptedBy: user.id,
-      foreignDonationsEnabled: false,
-    })
-    .onConflictDoUpdate({
-      target: churchDonationProfiles.churchId,
-      set: {
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(churchDonationProfiles)
+      .values({
+        churchId: church.id,
+        organizationId: church.organizationId,
         authorizedDeclaration: true,
         declarationAcceptedAt: new Date(),
         declarationAcceptedBy: user.id,
         foreignDonationsEnabled: false,
-        updatedAt: new Date(),
-      },
+      })
+      .onConflictDoUpdate({
+        target: churchDonationProfiles.churchId,
+        set: {
+          authorizedDeclaration: true,
+          declarationAcceptedAt: new Date(),
+          declarationAcceptedBy: user.id,
+          foreignDonationsEnabled: false,
+          updatedAt: new Date(),
+        },
+      });
+    await recordDonationSecurityEvent(tx, {
+      eventType: DONATION_SECURITY_EVENTS.declarationSubmitted,
+      category: "receiving_details",
+      severity: "important",
+      outcome: "success",
+      clerkId: input.clerkId,
+      organizationId: church.organizationId,
+      churchId: church.id,
+      entityType: "church_donation_profile",
+      entityId: church.id,
+      metadata: { accepted: true },
     });
+    await recordDonationSecurityEvent(tx, {
+      eventType: DONATION_SECURITY_EVENTS.authorizationGranted,
+      category: "receiving_details",
+      severity: "important",
+      outcome: "success",
+      clerkId: input.clerkId,
+      organizationId: church.organizationId,
+      churchId: church.id,
+      entityType: "church_donation_profile",
+      entityId: church.id,
+      metadata: { authorized: true },
+    });
+  });
 }
 
-async function revokeAuthorization(churchId: string) {
-  const [profile] = await db
+async function revokeAuthorization(
+  churchId: string,
+  executor: Pick<typeof db, "select" | "update"> = db
+) {
+  const [profile] = await executor
     .select({ ok: churchDonationProfiles.authorizedDeclaration })
     .from(churchDonationProfiles)
     .where(eq(churchDonationProfiles.churchId, churchId))
     .limit(1);
   if (!profile?.ok) return false;
-  await db
+  await executor
     .update(churchDonationProfiles)
     .set({ authorizedDeclaration: false, updatedAt: new Date() })
     .where(eq(churchDonationProfiles.churchId, churchId));
   return true;
 }
+
+type ReceivingExecutor = typeof db;
 
 export async function saveChurchReceivingMethod(input: {
   clerkId: string;
@@ -228,7 +283,9 @@ export async function saveChurchReceivingMethod(input: {
   accountNumber?: string;
   ifscCode?: string;
   branchName?: string;
+  executor?: ReceivingExecutor;
 }) {
+  const writer = input.executor ?? db;
   const { church } = await requireManager(input.clerkId, input.churchId);
   const displayName = input.displayName.trim();
   if (input.enabled && displayName.length < 2) {
@@ -236,6 +293,16 @@ export async function saveChurchReceivingMethod(input: {
   }
   if (input.method === "upi_id" && input.enabled) {
     if (!input.upiId || !isUpiIdFormat(input.upiId)) {
+      await recordDonationSecurityEventBestEffort({
+        eventType: DONATION_SECURITY_EVENTS.invalidReceiving,
+        category: "receiving_details",
+        severity: "important",
+        outcome: "failed",
+        clerkId: input.clerkId,
+        organizationId: church.organizationId,
+        churchId: church.id,
+        metadata: { method: "upi_id", reason: "invalid_upi" },
+      });
       throw new Error("Enter a valid UPI ID. Format checks do not prove ownership.");
     }
   }
@@ -252,6 +319,16 @@ export async function saveChurchReceivingMethod(input: {
     }
     if (input.accountNumber?.trim()) {
       if (!isIndianAccountNumber(input.accountNumber)) {
+        await recordDonationSecurityEventBestEffort({
+          eventType: DONATION_SECURITY_EVENTS.invalidReceiving,
+          category: "receiving_details",
+          severity: "important",
+          outcome: "failed",
+          clerkId: input.clerkId,
+          organizationId: church.organizationId,
+          churchId: church.id,
+          metadata: { method: "bank_transfer", reason: "invalid_account_number" },
+        });
         throw new Error("Enter a valid account number.");
       }
       ciphertext = encryptDonationField(input.accountNumber.trim());
@@ -259,9 +336,10 @@ export async function saveChurchReceivingMethod(input: {
     }
   }
 
-  const existing = await db
+  const existing = await writer
     .select({
       id: churchDonationMethods.id,
+      enabled: churchDonationMethods.enabled,
       ciphertext: churchDonationMethods.accountNumberCiphertext,
       last4: churchDonationMethods.accountNumberLast4,
       upiId: churchDonationMethods.upiId,
@@ -301,14 +379,6 @@ export async function saveChurchReceivingMethod(input: {
     throw new Error("An account number is required.");
   }
 
-  await db
-    .insert(churchDonationMethods)
-    .values(values)
-    .onConflictDoUpdate({
-      target: [churchDonationMethods.churchId, churchDonationMethods.method],
-      set: values,
-    });
-
   const prior = existing[0];
   const material =
     input.method === "upi_id"
@@ -320,7 +390,113 @@ export async function saveChurchReceivingMethod(input: {
           (prior?.branchName ?? "") !== (values.branchName ?? "") ||
           (last4 !== null && last4 !== (prior?.last4 ?? null))
         : false;
-  const authorizationRevoked = material ? await revokeAuthorization(church.id) : false;
+
+  const authorizationRevoked = await writer.transaction(async (tx) => {
+    await tx
+      .insert(churchDonationMethods)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [churchDonationMethods.churchId, churchDonationMethods.method],
+        set: values,
+      });
+    const revoked = material ? await revokeAuthorization(church.id, tx) : false;
+    const created = !prior;
+    const disabled = Boolean(prior) && input.enabled === false;
+    if (input.method === "bank_transfer") {
+      await recordDonationSecurityEvent(tx, {
+        eventType: created
+          ? DONATION_SECURITY_EVENTS.bankCreated
+          : disabled
+            ? DONATION_SECURITY_EVENTS.bankDeleted
+            : DONATION_SECURITY_EVENTS.bankUpdated,
+        category: "receiving_details",
+        severity: "important",
+        outcome: "success",
+        clerkId: input.clerkId,
+        organizationId: church.organizationId,
+        churchId: church.id,
+        entityType: "church_donation_method",
+        entityId: prior?.id ?? church.id,
+        metadata: {
+          method: "bank_transfer",
+          accountLast4: values.accountNumberLast4,
+          accountChanged: last4 !== null && last4 !== (prior?.last4 ?? null),
+          ifscChanged: (prior?.ifscCode ?? "") !== (values.ifscCode ?? ""),
+          holderChanged:
+            (prior?.accountHolderName ?? "") !== (values.accountHolderName ?? ""),
+          bankNameChanged: (prior?.bankName ?? "") !== (values.bankName ?? ""),
+          branchChanged: (prior?.branchName ?? "") !== (values.branchName ?? ""),
+        },
+        before: prior
+          ? {
+              accountLast4: prior.last4,
+              ifscCode: prior.ifscCode,
+              enabled: prior.enabled,
+            }
+          : null,
+        after: {
+          accountLast4: values.accountNumberLast4,
+          ifscCode: values.ifscCode,
+          enabled: input.enabled,
+        },
+      });
+    }
+    if (input.method === "upi_id") {
+      await recordDonationSecurityEvent(tx, {
+        eventType: created
+          ? DONATION_SECURITY_EVENTS.upiCreated
+          : !values.upiId
+            ? DONATION_SECURITY_EVENTS.upiDeleted
+            : DONATION_SECURITY_EVENTS.upiUpdated,
+        category: "receiving_details",
+        severity: "important",
+        outcome: "success",
+        clerkId: input.clerkId,
+        organizationId: church.organizationId,
+        churchId: church.id,
+        entityType: "church_donation_method",
+        entityId: prior?.id ?? church.id,
+        metadata: {
+          method: "upi_id",
+          upiId: values.upiId,
+          destinationChanged: (prior?.upiId ?? "") !== (values.upiId ?? ""),
+        },
+        before: prior ? { upiId: prior.upiId } : null,
+        after: { upiId: values.upiId },
+      });
+    }
+    if (!prior || prior.enabled !== input.enabled) {
+      await recordDonationSecurityEvent(tx, {
+        eventType: input.enabled
+          ? DONATION_SECURITY_EVENTS.methodEnabled
+          : DONATION_SECURITY_EVENTS.methodDisabled,
+        category: "receiving_details",
+        severity: "important",
+        outcome: "success",
+        clerkId: input.clerkId,
+        organizationId: church.organizationId,
+        churchId: church.id,
+        entityType: "church_donation_method",
+        entityId: prior?.id ?? church.id,
+        metadata: { method: input.method, enabled: input.enabled },
+      });
+    }
+    if (revoked) {
+      await recordDonationSecurityEvent(tx, {
+        eventType: DONATION_SECURITY_EVENTS.authorizationRevoked,
+        category: "receiving_details",
+        severity: "high",
+        outcome: "success",
+        clerkId: input.clerkId,
+        organizationId: church.organizationId,
+        churchId: church.id,
+        entityType: "church_donation_profile",
+        entityId: church.id,
+        metadata: { reason: "receiving_details_changed", method: input.method },
+      });
+    }
+    return revoked;
+  });
   return { authorizationRevoked };
 }
 
@@ -369,14 +545,36 @@ export async function saveChurchQrImage(input: {
   bytes: Buffer;
   confirmDetails: boolean;
   confirmMismatch: boolean;
+  executor?: ReceivingExecutor;
 }) {
+  const writer = input.executor ?? db;
   const { user, church } = await requireManager(input.clerkId, input.churchId);
   assertQrFile(input.mimeType, input.bytes);
-  const decoded = await decodeUpiQrImage(input.bytes);
+  let decoded;
+  try {
+    decoded = await decodeUpiQrImage(input.bytes);
+  } catch (error) {
+    await recordDonationSecurityEventBestEffort({
+      eventType: DONATION_SECURITY_EVENTS.invalidReceiving,
+      category: "receiving_details",
+      severity: "important",
+      outcome: "failed",
+      clerkId: input.clerkId,
+      organizationId: church.organizationId,
+      churchId: church.id,
+      metadata: {
+        method: "upi_qr",
+        decoded: false,
+        mimeType: input.mimeType,
+        sizeBytes: input.bytes.length,
+      },
+    });
+    throw error;
+  }
   if (!input.confirmDetails) {
     throw new Error("Confirm the decoded payee before saving. This does not prove ownership.");
   }
-  const [configured] = await db
+  const [configured] = await writer
     .select({ upiId: churchDonationMethods.upiId })
     .from(churchDonationMethods)
     .where(
@@ -395,6 +593,18 @@ export async function saveChurchQrImage(input: {
   }
   const extension = input.mimeType === "image/png" ? "png" : input.mimeType === "image/webp" ? "webp" : "jpg";
   const objectKey = `churches/${church.id}/donation-qr/${randomUUID()}.${extension}`;
+  const [existingQr] = await writer
+    .select({ objectId: churchDonationMethods.qrStoredObjectId })
+    .from(churchDonationMethods)
+    .where(
+      and(
+        eq(churchDonationMethods.churchId, church.id),
+        eq(churchDonationMethods.method, "upi_qr")
+      )
+    )
+    .limit(1);
+  const previousObjectId = existingQr?.objectId ?? null;
+
   try {
     await putObjectBytes({
       objectKey,
@@ -404,55 +614,165 @@ export async function saveChurchQrImage(input: {
   } catch {
     throw new Error("Could not store the QR image.");
   }
-  const [stored] = await db
-    .insert(storedObjects)
-    .values({
-      organizationId: church.organizationId,
-      churchId: church.id,
-      uploadedBy: user.id,
-      objectKey,
-      originalFilename: input.fileName.slice(0, 180) || `qr.${extension}`,
-      mimeType: input.mimeType,
-      extension,
-      sizeBytes: input.bytes.length,
-      sha256: createHash("sha256").update(input.bytes).digest("hex"),
-      visibility: "private",
-      status: "ready",
-      purpose: "image",
-      published: false,
-      readyAt: new Date(),
-    })
-    .returning({ id: storedObjects.id });
-  if (!stored) throw new Error("Could not store the QR image.");
 
-  await db
-    .insert(churchDonationMethods)
-    .values({
-      churchId: church.id,
-      organizationId: church.organizationId,
-      method: "upi_qr",
-      enabled: true,
-      displayName: decoded.payeeName || "UPI QR",
-      upiId: decoded.upiId,
-      qrStoredObjectId: stored.id,
-      ownershipStatus: "declared",
-    })
-    .onConflictDoUpdate({
-      target: [churchDonationMethods.churchId, churchDonationMethods.method],
-      set: {
-        qrStoredObjectId: stored.id,
-        displayName: decoded.payeeName || "UPI QR",
-        upiId: decoded.upiId,
-        updatedAt: new Date(),
-      },
+  let stored: { id: string } | undefined;
+  try {
+    const [inserted] = await writer
+      .insert(storedObjects)
+      .values({
+        organizationId: church.organizationId,
+        churchId: church.id,
+        uploadedBy: user.id,
+        objectKey,
+        originalFilename: input.fileName.slice(0, 180) || `qr.${extension}`,
+        mimeType: input.mimeType,
+        extension,
+        sizeBytes: input.bytes.length,
+        sha256: createHash("sha256").update(input.bytes).digest("hex"),
+        visibility: "private",
+        status: "ready",
+        purpose: "image",
+        published: false,
+        readyAt: new Date(),
+      })
+      .returning({ id: storedObjects.id });
+    stored = inserted;
+  } catch (error) {
+    await deleteStoredObject(objectKey).catch(() => "missing" as const);
+    throw error instanceof Error ? error : new Error("Could not store the QR image.");
+  }
+  if (!stored) {
+    await deleteStoredObject(objectKey).catch(() => "missing" as const);
+    throw new Error("Could not store the QR image.");
+  }
+
+  let authorizationRevoked = false;
+  try {
+    authorizationRevoked = await writer.transaction(async (tx) => {
+      await tx
+        .insert(churchDonationMethods)
+        .values({
+          churchId: church.id,
+          organizationId: church.organizationId,
+          method: "upi_qr",
+          enabled: true,
+          displayName: decoded.payeeName || "UPI QR",
+          upiId: decoded.upiId,
+          qrStoredObjectId: stored.id,
+          ownershipStatus: "declared",
+        })
+        .onConflictDoUpdate({
+          target: [churchDonationMethods.churchId, churchDonationMethods.method],
+          set: {
+            qrStoredObjectId: stored.id,
+            displayName: decoded.payeeName || "UPI QR",
+            upiId: decoded.upiId,
+            updatedAt: new Date(),
+          },
+        });
+      const revoked = await revokeAuthorization(church.id, tx);
+      await recordDonationSecurityEvent(tx, {
+        eventType: previousObjectId
+          ? DONATION_SECURITY_EVENTS.qrReplaced
+          : DONATION_SECURITY_EVENTS.qrUploaded,
+        category: "receiving_details",
+        severity: "important",
+        outcome: "success",
+        clerkId: input.clerkId,
+        organizationId: church.organizationId,
+        churchId: church.id,
+        entityType: "stored_object",
+        entityId: stored.id,
+        metadata: {
+          objectId: stored.id,
+          sha256: createHash("sha256").update(input.bytes).digest("hex"),
+          mimeType: input.mimeType,
+          sizeBytes: input.bytes.length,
+          decoded: true,
+          upiId: decoded.upiId,
+          replaced: Boolean(previousObjectId),
+          differsFromPrevious: Boolean(
+            previousObjectId && previousObjectId !== stored.id
+          ),
+        },
+        before: previousObjectId ? { objectId: previousObjectId } : null,
+        after: { objectId: stored.id },
+      });
+      if (revoked) {
+        await recordDonationSecurityEvent(tx, {
+          eventType: DONATION_SECURITY_EVENTS.authorizationRevoked,
+          category: "receiving_details",
+          severity: "high",
+          outcome: "success",
+          clerkId: input.clerkId,
+          organizationId: church.organizationId,
+          churchId: church.id,
+          entityType: "church_donation_profile",
+          entityId: church.id,
+          metadata: { reason: "qr_changed" },
+        });
+      }
+      return revoked;
     });
-  const authorizationRevoked = await revokeAuthorization(church.id);
-  return { storedObjectId: stored.id, authorizationRevoked };
+  } catch (error) {
+    await deleteStoredObject(objectKey).catch(() => "missing" as const);
+    await deleteStoredObjectRecord(stored.id).catch(() => "retry" as const);
+    throw error instanceof Error ? error : new Error("Could not store the QR image.");
+  }
+
+  if (previousObjectId && previousObjectId !== stored.id) {
+    await cleanupReplacedDonationQr(previousObjectId, church.id);
+  }
+  return { storedObjectId: stored.id, objectKey, authorizationRevoked };
 }
 
-export async function removeChurchQr(clerkId: string, churchId: string) {
-  await requireManager(clerkId, churchId);
+export async function cleanupUncommittedDonationQr(objectKey: string) {
+  await deleteStoredObject(objectKey).catch(() => "missing" as const);
+}
+
+async function storedObjectStillReferenced(objectId: string): Promise<boolean> {
   const [method] = await db
+    .select({ id: churchDonationMethods.id })
+    .from(churchDonationMethods)
+    .where(eq(churchDonationMethods.qrStoredObjectId, objectId))
+    .limit(1);
+  if (method) return true;
+  const [donation] = await db
+    .select({ id: donations.id })
+    .from(donations)
+    .where(eq(donations.evidenceStoredObjectId, objectId))
+    .limit(1);
+  return Boolean(donation);
+}
+
+async function cleanupReplacedDonationQr(objectId: string, churchId: string) {
+  try {
+    if (await storedObjectStillReferenced(objectId)) return;
+    const [object] = await db
+      .select({
+        churchId: storedObjects.churchId,
+      })
+      .from(storedObjects)
+      .where(eq(storedObjects.id, objectId))
+      .limit(1);
+    if (!object || object.churchId !== churchId) return;
+    await deleteStoredObjectRecord(objectId);
+  } catch (error) {
+    console.error("[donation-qr] previous object cleanup failed", {
+      objectId,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}
+
+export async function removeChurchQr(
+  clerkId: string,
+  churchId: string,
+  executor?: ReceivingExecutor
+) {
+  const writer = executor ?? db;
+  const { church } = await requireManager(clerkId, churchId);
+  const [method] = await writer
     .select({ objectId: churchDonationMethods.qrStoredObjectId })
     .from(churchDonationMethods)
     .where(
@@ -462,29 +782,46 @@ export async function removeChurchQr(clerkId: string, churchId: string) {
       )
     )
     .limit(1);
+  await writer.transaction(async (tx) => {
+    await tx
+      .update(churchDonationMethods)
+      .set({
+        enabled: false,
+        qrStoredObjectId: null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(churchDonationMethods.churchId, churchId),
+          eq(churchDonationMethods.method, "upi_qr")
+        )
+      );
+    await recordDonationSecurityEvent(tx, {
+      eventType: DONATION_SECURITY_EVENTS.qrDeleted,
+      category: "receiving_details",
+      severity: "important",
+      outcome: "success",
+      clerkId,
+      organizationId: church.organizationId,
+      churchId: church.id,
+      entityType: "stored_object",
+      entityId: method?.objectId ?? church.id,
+      metadata: { objectId: method?.objectId ?? null },
+    });
+  });
   if (method?.objectId) {
-    const [object] = await db
-      .select({ key: storedObjects.objectKey, churchId: storedObjects.churchId })
-      .from(storedObjects)
-      .where(eq(storedObjects.id, method.objectId))
-      .limit(1);
-    if (object && object.churchId === churchId) {
-      await deleteStoredObject(object.key).catch(() => "missing" as const);
+    const stillReferenced = await storedObjectStillReferenced(method.objectId);
+    if (!stillReferenced) {
+      const [object] = await db
+        .select({ key: storedObjects.objectKey, churchId: storedObjects.churchId })
+        .from(storedObjects)
+        .where(eq(storedObjects.id, method.objectId))
+        .limit(1);
+      if (object && object.churchId === churchId) {
+        await deleteStoredObjectRecord(method.objectId).catch(() => "retry" as const);
+      }
     }
   }
-  await db
-    .update(churchDonationMethods)
-    .set({
-      enabled: false,
-      qrStoredObjectId: null,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(churchDonationMethods.churchId, churchId),
-        eq(churchDonationMethods.method, "upi_qr")
-      )
-    );
 }
 
 export async function previewChurchQr(clerkId: string, churchId: string) {
@@ -740,6 +1077,7 @@ export async function submitChurchDonation(input: {
   isAnonymous: boolean;
   paymentReference: string;
   idempotencyKey?: string;
+  request?: Request | null;
 }) {
   const reference = normalizePaymentReference(input.paymentReference);
   if (reference.length < 4 || reference.length > 80) {
@@ -882,7 +1220,52 @@ export async function submitChurchDonation(input: {
       action: "submitted",
       reason: null,
     });
+    const sessionClerkId = await clerkIdFromSession();
+    await recordDonationSecurityEvent(tx, {
+      eventType: DONATION_SECURITY_EVENTS.submitted,
+      category: "donation",
+      severity: "important",
+      outcome: "success",
+      clerkId: sessionClerkId,
+      anonymous: !sessionClerkId,
+      organizationId: campaign.organizationId,
+      churchId,
+      entityType: "donation",
+      entityId: row.id,
+      request: input.request,
+      metadata: {
+        campaignId: campaign.id,
+        intendedAmount,
+        currency: "INR",
+        paymentMethod: input.method,
+        verificationStatus: "awaiting_verification",
+        actorType: sessionClerkId ? "member" : "anonymous_donor",
+      },
+    });
     return { id: row.id, reused: false as const };
+  }).catch(async (error) => {
+    if (
+      error instanceof Error &&
+      error.message ===
+        "This payment reference was already submitted for this church."
+    ) {
+      const sessionClerkId = await clerkIdFromSession();
+      await recordDonationSecurityEventBestEffort({
+        eventType: DONATION_SECURITY_EVENTS.duplicateReference,
+        category: "donation",
+        severity: "high",
+        outcome: "detected",
+        clerkId: sessionClerkId,
+        anonymous: !sessionClerkId,
+        organizationId: campaign.organizationId,
+        churchId,
+        entityType: "donation_campaign",
+        entityId: campaign.id,
+        request: input.request,
+        metadata: { campaignId: campaign.id, paymentMethod: input.method },
+      });
+    }
+    throw error;
   });
   return rowId;
 }
@@ -898,7 +1281,17 @@ export async function recordOfflineDonation(input: {
   notes?: string;
   idempotencyKey?: string;
 }) {
-  const { user, church } = await requireManager(input.clerkId, input.churchId);
+  const { user, church } = await requireManager(
+    input.clerkId,
+    input.churchId,
+    DONATION_SECURITY_EVENTS.unauthorizedVerification
+  );
+  await requireServerStepUp({
+    clerkId: input.clerkId,
+    operation: "donation_record_offline",
+    organizationId: church.organizationId,
+    churchId: church.id,
+  });
   const [campaign] = await db
     .select()
     .from(donationCampaigns)
@@ -1001,6 +1394,23 @@ export async function recordOfflineDonation(input: {
     entityId: row.id,
     metadata: { source: "admin_offline" },
   });
+  await recordDonationSecurityEvent(tx, {
+    eventType: DONATION_SECURITY_EVENTS.recordedOffline,
+    category: "donation",
+    severity: "important",
+    outcome: "success",
+    clerkId: input.clerkId,
+    organizationId: church.organizationId,
+    churchId: church.id,
+    entityType: "donation",
+    entityId: row.id,
+    metadata: {
+      campaignId: campaign.id,
+      amount,
+      currency: "INR",
+      verificationStatus: "verified",
+    },
+  });
   return row.id;
   });
   return { id: rowId };
@@ -1014,7 +1424,22 @@ export async function reviewChurchDonation(input: {
   reason?: string;
   verifiedAmount?: number;
 }) {
-  const { user, church } = await requireManager(input.clerkId, input.churchId);
+  const { user, church } = await requireManager(
+    input.clerkId,
+    input.churchId,
+    DONATION_SECURITY_EVENTS.unauthorizedVerification
+  );
+  await requireServerStepUp({
+    clerkId: input.clerkId,
+    operation:
+      input.decision === "verified" && input.verifiedAmount !== undefined
+        ? "donation_verify_or_correct"
+        : input.decision === "verified"
+          ? "donation_verify"
+          : "donation_reject",
+    organizationId: church.organizationId,
+    churchId: church.id,
+  });
   if (input.decision === "rejected" && (input.reason?.trim().length ?? 0) < 3) {
     throw new Error("A rejection reason is required.");
   }
@@ -1059,6 +1484,7 @@ export async function reviewChurchDonation(input: {
         "This payment reference is already recorded for this church. Duplicate references cannot be credited."
       );
     }
+    const intendedAmount = existing.intendedAmount ?? existing.amount;
     const nextStatus = input.decision === "verified" ? "completed" : "failed";
     const [updated] = await tx
       .update(donations)
@@ -1115,6 +1541,76 @@ export async function reviewChurchDonation(input: {
         verifiedAmount: input.decision === "verified" ? verifiedAmount : null,
       },
     });
+    await recordDonationSecurityEvent(tx, {
+      eventType:
+        input.decision === "verified"
+          ? DONATION_SECURITY_EVENTS.verified
+          : DONATION_SECURITY_EVENTS.rejected,
+      category: "donation",
+      severity: "important",
+      outcome: "success",
+      clerkId: input.clerkId,
+      organizationId: church.organizationId,
+      churchId: church.id,
+      entityType: "donation",
+      entityId: existing.id,
+      metadata: {
+        campaignId: existing.campaignId,
+        intendedAmount,
+        submittedAmount: existing.amount,
+        verifiedAmount: input.decision === "verified" ? verifiedAmount : null,
+        amountDiffers:
+          input.decision === "verified" &&
+          verifiedAmount !== String(intendedAmount),
+        verificationStatus: input.decision,
+        paymentMethod: existing.receivingMethod,
+      },
+    });
+    if (
+      input.decision === "verified" &&
+      verifiedAmount &&
+      verifiedAmount !== String(existing.amount)
+    ) {
+      await recordDonationSecurityEvent(tx, {
+        eventType: DONATION_SECURITY_EVENTS.amountCorrected,
+        category: "donation",
+        severity: "important",
+        outcome: "success",
+        clerkId: input.clerkId,
+        organizationId: church.organizationId,
+        churchId: church.id,
+        entityType: "donation",
+        entityId: existing.id,
+        metadata: {
+          intendedAmount,
+          submittedAmount: existing.amount,
+          verifiedAmount,
+        },
+      });
+    }
+  }).catch(async (error) => {
+    if (
+      error instanceof Error &&
+      (error.message === "This donation has already been reviewed." ||
+        error.message.includes("Duplicate references cannot be credited"))
+    ) {
+      await recordDonationSecurityEventBestEffort({
+        eventType:
+          error.message === "This donation has already been reviewed."
+            ? DONATION_SECURITY_EVENTS.alreadyReviewed
+            : DONATION_SECURITY_EVENTS.duplicateReference,
+        category: "donation",
+        severity: "high",
+        outcome: "denied",
+        clerkId: input.clerkId,
+        organizationId: church.organizationId,
+        churchId: church.id,
+        entityType: "donation",
+        entityId: input.donationId,
+        metadata: { decision: input.decision },
+      });
+    }
+    throw error;
   });
 }
 
@@ -1222,14 +1718,29 @@ export async function setCampaignReceivingMethods(input: {
     )
     .limit(1);
   if (!campaign) throw new DonationAccessError();
-  await db
-    .delete(donationCampaignMethods)
-    .where(eq(donationCampaignMethods.campaignId, campaign.id));
   const unique = [...new Set(input.methods)];
-  if (unique.length === 0) return;
-  await db.insert(donationCampaignMethods).values(
-    unique.map((method) => ({ campaignId: campaign.id, method }))
-  );
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(donationCampaignMethods)
+      .where(eq(donationCampaignMethods.campaignId, campaign.id));
+    if (unique.length > 0) {
+      await tx.insert(donationCampaignMethods).values(
+        unique.map((method) => ({ campaignId: campaign.id, method }))
+      );
+    }
+    await recordDonationSecurityEvent(tx, {
+      eventType: DONATION_SECURITY_EVENTS.campaignMethodsChanged,
+      category: "donation",
+      severity: "important",
+      outcome: "success",
+      clerkId: input.clerkId,
+      organizationId: church.organizationId,
+      churchId: church.id,
+      entityType: "donation_campaign",
+      entityId: campaign.id,
+      metadata: { methods: unique },
+    });
+  });
 }
 
 export function maskedAccountForAdmin(last4: string | null): string {

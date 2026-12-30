@@ -117,6 +117,25 @@ export async function POST(request: Request) {
       if (!isPlatformSuperAdmin(appUser?.platformRole)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
+      try {
+        const { assertPlatformSuperAdminApiMutation } = await import(
+          "@/lib/auth/require-platform-super-admin"
+        );
+        await assertPlatformSuperAdminApiMutation({
+          clerkId: verified.uid,
+          operation: "platform_short_create",
+          request,
+        });
+      } catch (error) {
+        const { StepUpRequiredError } = await import("@/lib/security/step-up");
+        if (error instanceof StepUpRequiredError) {
+          return NextResponse.json(
+            { error: error.message, code: "step_up_required" },
+            { status: 403 }
+          );
+        }
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
 
       const short = await createShortDraft({
         clerkId: verified.uid,

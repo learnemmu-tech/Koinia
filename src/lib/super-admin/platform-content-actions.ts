@@ -14,7 +14,10 @@ import {
   videoShorts,
 } from "@/db/schema";
 import { SUPER_ADMIN_BASE } from "@/lib/auth/auth-paths";
-import { requirePlatformSuperAdmin } from "@/lib/auth/require-platform-super-admin";
+import {
+  requirePlatformSuperAdmin,
+  requirePlatformSuperAdminMutation,
+} from "@/lib/auth/require-platform-super-admin";
 import {
   deleteArticle,
   deleteDonationCampaign,
@@ -244,7 +247,7 @@ export async function updatePlatformShortDetails(input: {
   visibility: ShortVisibility;
   videoUrl?: string;
 }): Promise<PlatformContentActionResult> {
-  await requirePlatformSuperAdmin();
+  await requirePlatformSuperAdminMutation("platform_content_update");
 
   if (!isPostgresUuid(input.id)) {
     return { ok: false, error: "Invalid content id." };
@@ -298,7 +301,7 @@ export async function setPlatformContentPublished(
   id: string,
   published: boolean
 ): Promise<PlatformContentActionResult> {
-  await requirePlatformSuperAdmin();
+  await requirePlatformSuperAdminMutation("platform_content_publish");
 
   if (!isPostgresUuid(id)) {
     return { ok: false, error: "Invalid content id." };
@@ -376,7 +379,7 @@ export async function deletePlatformContent(
   type: PlatformContentType,
   id: string
 ): Promise<PlatformContentActionResult> {
-  await requirePlatformSuperAdmin();
+  await requirePlatformSuperAdminMutation("platform_content_delete");
 
   if (!isPostgresUuid(id)) {
     return { ok: false, error: "Invalid content id." };

@@ -20,6 +20,7 @@ import {
   Receipt,
   Settings2,
   Shield,
+  ShieldAlert,
   Users,
   Wallet,
   MessageCircle,
@@ -106,6 +107,13 @@ export const MANAGE_NAV_ITEMS: AppNavItem[] = [
     icon: BarChart3,
     match: startsWith(`${ADMIN_BASE}/analytics`),
     searchKeywords: ["analytics", "stats", "reports"],
+  },
+  {
+    label: "Security Activity",
+    href: `${ADMIN_BASE}/security`,
+    icon: ShieldAlert,
+    match: startsWith(`${ADMIN_BASE}/security`),
+    searchKeywords: ["security", "activity", "donations", "audit"],
   },
   {
     label: "Content Management",
@@ -297,6 +305,13 @@ function billingNavItem(): AppNavItem {
         match: startsWith(`${base}/invoices`),
         searchKeywords: ["invoices", "receipts", "payments"],
       },
+      {
+        label: "Subscription Activity",
+        href: `${base}/security`,
+        icon: ShieldAlert,
+        match: startsWith(`${base}/security`),
+        searchKeywords: ["subscription activity", "security", "refunds"],
+      },
     ],
   };
 }
@@ -350,6 +365,13 @@ export const MULTI_ORG_MANAGE_NAV_ITEMS: AppNavItem[] = [
     icon: BarChart3,
     match: startsWith(`${ADMIN_BASE}/analytics`),
     searchKeywords: ["analytics", "stats", "reports"],
+  },
+  {
+    label: "Security Activity",
+    href: `${ADMIN_BASE}/security`,
+    icon: ShieldAlert,
+    match: startsWith(`${ADMIN_BASE}/security`),
+    searchKeywords: ["security", "activity", "donations", "audit"],
   },
 ];
 

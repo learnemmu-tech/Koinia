@@ -60,6 +60,7 @@ function NotificationTypeIcon({
     case "membership_request":
       return <Users className={className} aria-hidden />;
     case "trial_lifecycle":
+    case "security":
       return <Bell className={className} aria-hidden />;
     case "subscription":
       return <CheckCircle2 className={className} aria-hidden />;

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-role";
+import { assertPlatformSuperAdminApiMutation } from "@/lib/auth/require-platform-super-admin";
+import { StepUpRequiredError } from "@/lib/security/step-up";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
 import {
   PUBLIC_PLATFORM_CONTENT_QUERY,
@@ -100,6 +102,22 @@ export async function POST(request: Request) {
         );
       }
       await assertChurchUsageAllowed(churchId, "shorts");
+    } else {
+      try {
+        await assertPlatformSuperAdminApiMutation({
+          clerkId: verified.uid,
+          operation: "platform_video_create",
+          request,
+        });
+      } catch (error) {
+        if (error instanceof StepUpRequiredError) {
+          return NextResponse.json(
+            { error: error.message, code: "step_up_required" },
+            { status: 403 }
+          );
+        }
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
     }
 
     const video = await createChurchVideo({
@@ -107,6 +125,7 @@ export async function POST(request: Request) {
       email: verified.email,
       churchId: typeof body.churchId === "string" ? body.churchId : undefined,
       contentScope: requestedScope,
+      request,
       title: typeof body.title === "string" ? body.title : "",
       description: typeof body.description === "string" ? body.description : "",
       externalUrl: typeof body.externalUrl === "string" ? body.externalUrl : "",
@@ -121,6 +140,12 @@ export async function POST(request: Request) {
   } catch (error) {
     if (isSubscriptionLimitError(error)) {
       return NextResponse.json({ error: error.message }, { status: 403 });
+    }
+    if (error instanceof StepUpRequiredError) {
+      return NextResponse.json(
+        { error: error.message, code: "step_up_required" },
+        { status: 403 }
+      );
     }
     const raw = error instanceof Error ? error.message : "";
     if (raw === "Forbidden") {

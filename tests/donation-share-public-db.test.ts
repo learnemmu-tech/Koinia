@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { mock } from "node:test";
 import test from "node:test";
 import pg from "pg";
 
@@ -30,6 +31,17 @@ process.env.DONATION_FIELD_KEY = "test-donation-field-key";
 
 const databaseUrl = process.env.DATABASE_URL ?? "";
 const databaseName = new URL(databaseUrl || "postgres:///missing").pathname.replace(/^\//, "");
+
+mock.module("@clerk/nextjs/server", {
+  namedExports: {
+    auth: async () => ({
+      userId: null,
+      factorVerificationAge: [1, -1],
+      sessionClaims: { fva: [1, -1] },
+    }),
+    verifyToken: async () => ({ sub: null, fva: [1, -1] }),
+  },
+});
 
 test("public campaign sharing and church-direct totals stay inside ebenezer_test", async (t) => {
   assert.equal(databaseName, "ebenezer_test");

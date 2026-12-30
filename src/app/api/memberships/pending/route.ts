@@ -20,6 +20,15 @@ import {
 import { verifyBearerToken } from "@/lib/email/verify-auth";
 import { timed } from "@/lib/perf";
 import { isSubscriptionLimitError } from "@/lib/subscription/subscription-server";
+import {
+  PRIVILEGE_SECURITY_EVENTS,
+  recordPrivilegeSecurityEvent,
+} from "@/lib/security/privilege-events";
+import {
+  readRequestFactorVerificationAge,
+  requireServerStepUp,
+  StepUpRequiredError,
+} from "@/lib/security/step-up";
 
 export async function GET(request: Request) {
   const decoded = await verifyBearerToken(request);
@@ -110,18 +119,71 @@ export async function POST(request: Request) {
         target.organizationId
       );
       if (!allowed) {
+        await recordPrivilegeSecurityEvent({
+          eventType: PRIVILEGE_SECURITY_EVENTS.denied,
+          outcome: "denied",
+          clerkId: decoded.uid,
+          organizationId: target.organizationId,
+          churchId: target.churchId,
+          entityId: id,
+          metadata: { reason: "unauthorized_membership_change", action },
+        });
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
+    }
+
+    try {
+      await requireServerStepUp({
+        clerkId: decoded.uid,
+        operation:
+          action === "remove"
+            ? "church_membership_remove"
+            : action === "approve"
+              ? "church_membership_approve"
+              : "church_membership_reject",
+        organizationId,
+        factorVerificationAge: await readRequestFactorVerificationAge(request),
+      });
+    } catch (error) {
+      if (error instanceof StepUpRequiredError) {
+        return NextResponse.json(
+          { error: error.message, code: "step_up_required" },
+          { status: 403 }
+        );
+      }
+      throw error;
     }
 
     if (membershipIds.length === 1) {
       if (action === "approve") {
         await approveBranchMembership(membershipIds[0]!, decoded.uid);
+        await recordPrivilegeSecurityEvent({
+          eventType: PRIVILEGE_SECURITY_EVENTS.churchMembershipApproved,
+          outcome: "success",
+          clerkId: decoded.uid,
+          organizationId,
+          entityId: membershipIds[0],
+        });
       } else if (action === "reject") {
         await rejectBranchMembership(membershipIds[0]!);
+        await recordPrivilegeSecurityEvent({
+          eventType: PRIVILEGE_SECURITY_EVENTS.churchMembershipRejected,
+          outcome: "success",
+          clerkId: decoded.uid,
+          organizationId,
+          entityId: membershipIds[0],
+        });
       } else if (action === "remove") {
         await assertSafeChurchMemberMutation(membershipIds[0]!, decoded.uid);
         await removeBranchMembership(membershipIds[0]!, decoded.uid);
+        await recordPrivilegeSecurityEvent({
+          eventType: PRIVILEGE_SECURITY_EVENTS.churchMembershipRemoved,
+          outcome: "success",
+          clerkId: decoded.uid,
+          organizationId,
+          entityId: membershipIds[0],
+          severity: "high",
+        });
       } else {
         return NextResponse.json({ error: "Invalid action" }, { status: 400 });
       }
@@ -129,6 +191,14 @@ export async function POST(request: Request) {
       for (const id of membershipIds) {
         await assertSafeChurchMemberMutation(id, decoded.uid);
         await removeBranchMembership(id, decoded.uid);
+        await recordPrivilegeSecurityEvent({
+          eventType: PRIVILEGE_SECURITY_EVENTS.churchMembershipRemoved,
+          outcome: "success",
+          clerkId: decoded.uid,
+          organizationId,
+          entityId: id,
+          severity: "high",
+        });
       }
     } else if (action === "approve" || action === "reject") {
       await bulkReviewBranchMemberships(membershipIds, action, decoded.uid);

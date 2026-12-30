@@ -1,5 +1,7 @@
 "use server";
 
+import { auth } from "@clerk/nextjs/server";
+
 import {
   listUserNotifications,
   markAllNotificationsRead as markAllRead,
@@ -7,11 +9,22 @@ import {
 } from "@/lib/postgres/features";
 import type { FirebaseNotification } from "@/types/firebase-notification";
 
-export async function fetchUserNotifications(
-  userId: string
-): Promise<FirebaseNotification[]> {
+async function signedInClerkId(): Promise<string | null> {
   try {
-    return await listUserNotifications(userId);
+    const { userId } = await auth();
+    return userId?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchUserNotifications(
+  _clientUserId?: string
+): Promise<FirebaseNotification[]> {
+  const clerkId = await signedInClerkId();
+  if (!clerkId) return [];
+  try {
+    return await listUserNotifications(clerkId);
   } catch (error) {
     console.error("[notifications] list failed", error);
     return [];
@@ -19,15 +32,19 @@ export async function fetchUserNotifications(
 }
 
 export async function markNotificationReadAction(
-  userId: string,
+  _clientUserId: string,
   notificationId: string
 ): Promise<void> {
-  await markRead(userId, notificationId);
+  const clerkId = await signedInClerkId();
+  if (!clerkId) return;
+  await markRead(clerkId, notificationId);
 }
 
 export async function markAllNotificationsReadAction(
-  userId: string,
+  _clientUserId: string,
   notificationIds: string[]
 ): Promise<void> {
-  await markAllRead(userId, notificationIds);
+  const clerkId = await signedInClerkId();
+  if (!clerkId) return;
+  await markAllRead(clerkId, notificationIds);
 }

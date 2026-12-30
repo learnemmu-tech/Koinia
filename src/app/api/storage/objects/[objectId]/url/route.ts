@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { verifyBearerToken } from "@/lib/email/verify-auth";
-import { userCanAccessChurchContent } from "@/lib/postgres/session";
 import { isPostgresUuid } from "@/lib/postgres/uuid";
+import { userCanReadPrivateStoredObject } from "@/lib/storage/file-access";
 import {
   StoredObjectError,
   presignObjectKey,
@@ -24,11 +24,13 @@ export async function GET(
     if (row.visibility !== "private") {
       return NextResponse.json({ error: "Not found." }, { status: 404 });
     }
-    const allowed = await userCanAccessChurchContent(
-      decoded.uid,
-      decoded.email,
-      row.churchId
-    );
+    const allowed = await userCanReadPrivateStoredObject({
+      clerkId: decoded.uid,
+      email: decoded.email,
+      objectId,
+      objectKey: row.objectKey,
+      churchId: row.churchId,
+    });
     if (!allowed) return NextResponse.json({ error: "Not found." }, { status: 404 });
     const signed = await presignObjectKey(row.objectKey);
     return NextResponse.json(signed);

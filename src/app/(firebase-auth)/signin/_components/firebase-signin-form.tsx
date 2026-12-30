@@ -18,10 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { setAuthCookie } from "@/context/firebase-auth-context";
 import { postAuthContinueHref } from "@/lib/auth/auth-paths";
-import {
-  completePostAuthSession,
-  fetchPostAuthDestination,
-} from "@/lib/auth/fetch-post-auth-destination";
+import { completePostAuthSession } from "@/lib/auth/fetch-post-auth-destination";
 import { buildAuthHref, sanitizeCallbackUrl } from "@/lib/callback-url";
 import { getFirebaseAuthErrorMessage } from "@/lib/firebase-auth-errors";
 import {
@@ -268,7 +265,10 @@ export function FirebaseSignInForm({
       const { profile } = googleResult;
       setAuthCookie(true, { role: profile.role, profile });
       toast.success(tAuth("signedInGoogle"));
-      navigateAfterAuth(await fetchPostAuthDestination(redirectTo));
+      const { destination } = await completePostAuthSession({
+        callbackUrl: redirectTo,
+      });
+      navigateAfterAuth(destination);
     } catch (error) {
       const message = getFirebaseAuthErrorMessage(error);
       setFormError(message);

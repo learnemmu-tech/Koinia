@@ -6,6 +6,10 @@ import {
   authErrorResponse,
   requireBillingAdmin,
 } from "@/lib/subscription/subscription-api-auth";
+import {
+  recordSubscriptionSecurityEventBestEffort,
+  SUBSCRIPTION_SECURITY_EVENTS,
+} from "@/lib/security/subscription-events";
 
 export async function POST(request: Request) {
   try {
@@ -16,6 +20,19 @@ export async function POST(request: Request) {
     const subscription = await cancelOrganizationRazorpaySubscription(
       auth.organizationId
     );
+    await recordSubscriptionSecurityEventBestEffort({
+      eventType: SUBSCRIPTION_SECURITY_EVENTS.entitlementChanged,
+      category: "subscription",
+      severity: "important",
+      outcome: "success",
+      actor: { kind: "authenticated", clerkId: auth.clerkId },
+      organizationId: auth.organizationId,
+      metadata: {
+        subscriptionState: subscription.status,
+        entitlementResult: "cancel_at_period_end",
+      },
+      request,
+    });
 
     return NextResponse.json({
       canceled: true,

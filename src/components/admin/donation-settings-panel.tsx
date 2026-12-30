@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useReverification } from "@clerk/nextjs";
 import {
   BadgeCheck,
   Building2,
@@ -44,6 +45,11 @@ import {
   saveReceivingMethod,
   uploadDonationQr,
 } from "@/lib/donations/church-receiving-actions";
+import {
+  approveFinancialChange,
+  loadPendingFinancialChanges,
+  rejectFinancialChange,
+} from "@/lib/security/financial-change-actions";
 
 const DEFAULT_DONOR_MESSAGE =
   "Thank you for your generous support. Your contribution helps our church continue its mission and serve our community.";
@@ -103,6 +109,15 @@ export function DonationSettingsPanel() {
   const [donorMessage, setDonorMessage] = useState("");
   const [bankConfirmOpen, setBankConfirmOpen] = useState(false);
   const [encryptionConfigured, setEncryptionConfigured] = useState(false);
+  const [pendingChanges, setPendingChanges] = useState<
+    Array<{ id: string; confirmationSummary: string; expiresAt: string }>
+  >([]);
+  const acceptDeclaration = useReverification(acceptDonationDeclaration);
+  const saveMethod = useReverification(saveReceivingMethod);
+  const uploadQr = useReverification(uploadDonationQr);
+  const removeQrWithStepUp = useReverification(removeDonationQr);
+  const approveChange = useReverification(approveFinancialChange);
+  const rejectChange = useReverification(rejectFinancialChange);
 
   useEffect(() => {
     if (!churchId) return;
@@ -160,6 +175,10 @@ export function DonationSettingsPanel() {
     };
   }, [churchId]);
 
+  useEffect(() => {
+    void refreshPending();
+  }, [churchId]);
+
   function chooseFile(next: File | null) {
     setUploadState("idle");
     setUploadError(null);
@@ -195,6 +214,16 @@ export function DonationSettingsPanel() {
       });
   }
 
+  async function refreshPending() {
+    if (!churchId) return;
+    try {
+      const rows = await loadPendingFinancialChanges(churchId);
+      setPendingChanges(rows);
+    } catch {
+      setPendingChanges([]);
+    }
+  }
+
   function flash(tone: "ok" | "err", text: string) {
     setNotice({ tone, text });
     if (tone === "ok") toast.success(text);
@@ -205,7 +234,7 @@ export function DonationSettingsPanel() {
     if (!churchId || busy) return;
     setBusy(true);
     try {
-      await acceptDonationDeclaration(churchId);
+      await acceptDeclaration(churchId);
       setDeclared(true);
       setDeclaredAt(new Date().toISOString());
       flash("ok", "Church authorization confirmed.");
@@ -220,7 +249,7 @@ export function DonationSettingsPanel() {
     if (!churchId || busy) return;
     setBusy(true);
     try {
-      const saved = await saveReceivingMethod({
+      const saved = await saveMethod({
         churchId,
         method: "upi_id",
         enabled: true,
@@ -228,9 +257,14 @@ export function DonationSettingsPanel() {
         instructions,
         upiId,
       });
+      if (saved && "pendingApproval" in saved && saved.pendingApproval) {
+        flash("ok", saved.confirmation);
+        await refreshPending();
+        return;
+      }
       setUpiEditing(false);
-      if (saved.authorizationRevoked) setDeclared(false);
-      flash("ok", saved.authorizationRevoked ? "UPI ID saved. Confirm church authorization again before donors can use it." : "UPI ID saved.");
+      if (saved && "authorizationRevoked" in saved && saved.authorizationRevoked) setDeclared(false);
+      flash("ok", saved && "authorizationRevoked" in saved && saved.authorizationRevoked ? "UPI ID saved. Confirm church authorization again before donors can use it." : "UPI ID saved.");
     } catch (error) {
       flash("err", error instanceof Error ? error.message : "Could not save the UPI ID.");
     } finally {
@@ -242,7 +276,7 @@ export function DonationSettingsPanel() {
     if (!churchId || busy) return;
     setBusy(true);
     try {
-      const saved = await saveReceivingMethod({
+      const saved = await saveMethod({
         churchId,
         method: "bank_transfer",
         enabled: true,
@@ -254,12 +288,18 @@ export function DonationSettingsPanel() {
         branchName: branch,
         instructions,
       });
+      if (saved && "pendingApproval" in saved && saved.pendingApproval) {
+        setBankConfirmOpen(false);
+        flash("ok", saved.confirmation);
+        await refreshPending();
+        return;
+      }
       if (account) setMasked(`•••• ${account.replace(/\D/g, "").slice(-4)}`);
       setAccount("");
       setBankEditing(false);
-      if (saved.authorizationRevoked) setDeclared(false);
+      if (saved && "authorizationRevoked" in saved && saved.authorizationRevoked) setDeclared(false);
       setBankConfirmOpen(false);
-      flash("ok", saved.authorizationRevoked ? "Bank details saved securely. Confirm church authorization again before donors can use them." : "Bank details saved securely.");
+      flash("ok", saved && "authorizationRevoked" in saved && saved.authorizationRevoked ? "Bank details saved securely. Confirm church authorization again before donors can use them." : "Bank details saved securely.");
     } catch (error) {
       flash("err", error instanceof Error ? error.message : "Could not save bank details.");
     } finally {
@@ -285,15 +325,21 @@ export function DonationSettingsPanel() {
       data.set("file", file);
       data.set("confirmDetails", confirmQr ? "true" : "false");
       data.set("confirmMismatch", confirmMismatch ? "true" : "false");
-      const saved = await uploadDonationQr(data);
+      const saved = await uploadQr(data);
+      if (saved && "pendingApproval" in saved && saved.pendingApproval) {
+        setUploadState("idle");
+        flash("ok", saved.confirmation);
+        await refreshPending();
+        return;
+      }
       const preview = await loadDonationQrPreview(churchId);
       setQrPreview(preview?.url ?? null);
       setHasQr(Boolean(preview?.url));
       setFile(null);
       setLocalPreview(null);
       setUploadState("success");
-      if (saved.authorizationRevoked) setDeclared(false);
-      flash("ok", saved.authorizationRevoked ? "QR configuration saved. Confirm church authorization again before donors can use it." : "QR configuration saved.");
+      if (saved && "authorizationRevoked" in saved && saved.authorizationRevoked) setDeclared(false);
+      flash("ok", saved && "authorizationRevoked" in saved && saved.authorizationRevoked ? "QR configuration saved. Confirm church authorization again before donors can use it." : "QR configuration saved.");
     } catch (error) {
       setUploadState("error");
       const message = error instanceof Error ? error.message : "Could not upload the QR image.";
@@ -327,7 +373,12 @@ export function DonationSettingsPanel() {
     if (!window.confirm("Remove the saved QR from donor payments?")) return;
     setBusy(true);
     try {
-      await removeDonationQr(churchId);
+      const removed = await removeQrWithStepUp(churchId);
+      if (removed && "pendingApproval" in removed && removed.pendingApproval) {
+        flash("ok", removed.confirmation);
+        await refreshPending();
+        return;
+      }
       setQrPreview(null);
       setHasQr(false);
       setUploadState("idle");
@@ -736,6 +787,57 @@ export function DonationSettingsPanel() {
                   );
                 })}
               </ul>
+              {pendingChanges.length > 0 ? (
+                <div className="mt-4 space-y-2">
+                  <p className="text-sm font-medium">Waiting for a second administrator</p>
+                  <p className="text-xs text-muted-foreground">
+                    Current donor receiving details stay unchanged until another authorized administrator approves.
+                  </p>
+                  {pendingChanges.map((change) => (
+                    <div key={change.id} className="rounded-md border p-3 text-sm">
+                      <p>{change.confirmationSummary}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Expires {new Date(change.expiresAt).toLocaleString()}</p>
+                      <div className="mt-2 flex gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            if (!churchId) return;
+                            void approveChange(change.id, churchId)
+                              .then(async () => {
+                                flash("ok", "Receiving change approved and applied.");
+                                await refreshPending();
+                              })
+                              .catch((error: unknown) => {
+                                flash("err", error instanceof Error ? error.message : "Could not approve this change.");
+                              });
+                          }}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            if (!churchId) return;
+                            void rejectChange(change.id, churchId)
+                              .then(async () => {
+                                flash("ok", "Receiving change rejected. Current donor details remain unchanged.");
+                                await refreshPending();
+                              })
+                              .catch((error: unknown) => {
+                                flash("err", error instanceof Error ? error.message : "Could not reject this change.");
+                              });
+                          }}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>

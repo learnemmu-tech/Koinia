@@ -213,6 +213,7 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "donation_request_submitted",
   "donation_request_decision",
   "event_invitation",
+  "security",
 ]);
 
 export const favoriteItemTypeEnum = pgEnum("favorite_item_type", [

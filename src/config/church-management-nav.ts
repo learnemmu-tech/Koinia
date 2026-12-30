@@ -63,6 +63,12 @@ export const CHURCH_MANAGEMENT_NAV_ITEMS: ChurchManagementNavItem[] = [
     icon: CreditCard,
     match: (pathname) => pathname.startsWith(`${ADMIN_BASE}/billing`),
   },
+  {
+    label: "Security Activity",
+    href: `${ADMIN_BASE}/security`,
+    icon: Shield,
+    match: (pathname) => pathname.startsWith(`${ADMIN_BASE}/security`),
+  },
 ];
 
 export function isChurchManagementPath(pathname: string): boolean {
@@ -70,7 +76,8 @@ export function isChurchManagementPath(pathname: string): boolean {
     pathname.startsWith(`${ADMIN_BASE}/organization`) ||
     pathname.startsWith(`${ADMIN_BASE}/church-settings`) ||
     pathname.startsWith(`${ADMIN_BASE}/billing`) ||
-    pathname.startsWith(`${ADMIN_BASE}/donations`)
+    pathname.startsWith(`${ADMIN_BASE}/donations`) ||
+    pathname.startsWith(`${ADMIN_BASE}/security`)
   );
 }
 

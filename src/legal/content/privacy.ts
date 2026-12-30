@@ -36,7 +36,7 @@ export const PRIVACY_DOCUMENT: LegalDocumentDraft = legalDoc({
       "Uploads: file metadata, storage keys, and the uploaded media or documents.",
       "Community and messages: posts, comments, likes, group messages, and similar interactions where those features are used.",
       "Subscriptions: plan, status, Razorpay identifiers, and payment receipt data.",
-      "Technical information: IP address and user agent in connection audit records, consent records, and ordinary hosting logs.",
+      "Technical information: IP address and user agent in connection audit records, the original signup IP stored on the account, consent records, and ordinary hosting logs.",
       "Support and legal: privacy requests, cookie choices, and terms-acceptance records when a published version requires acceptance.",
     ]),
     section("why", "Why information is collected and used", [
@@ -61,19 +61,20 @@ export const PRIVACY_DOCUMENT: LegalDocumentDraft = legalDoc({
     ]),
     section("cookies", "Cookies, analytics, and logging", [
       "Cookies and similar technologies are described in the Cookie Policy. Analytics scripts load only after analytics consent is stored.",
-      "A connection audit can store IP address and user agent when a signed-in profile is synchronized. Those connection records are purged after 90 days.",
+      "The original signup IP is stored once when the account is first created and is not overwritten by later sign-ins. If the first trusted observation has no usable address, a later trusted observation may fill the missing signup IP without changing the original capture time. A connection audit can store IP address and user agent when a signed-in profile is synchronized. Connection records are purged after 90 days. Signup IP is visible only to authorized platform security reviewers.",
     ]),
     section("ai", "Shepherd AI", [
       "If a plan allows Shepherd AI and a person uses it, the chat messages, the user’s display name, and a product instruction are sent to Google Gemini so the feature can respond. The feature does not send a full database export.",
     ]),
     section("retention", "How long information is retained", [
       "A complete production retention schedule has not been approved. Until one is approved, information is kept while the account or church workspace needs it for the feature, and financial, acceptance, and security records are kept while a legal, accounting, or security reason remains.",
-      "Connection audit records are purged after 90 days. Abandoned incomplete uploads are cleaned after one hour.",
+      "Connection audit records are purged after 90 days. The original signup IP is kept for the life of the account and is included in the signup security event, which is retained with other security records. Abandoned incomplete uploads are cleaned after one hour. Account deletion requests are handled manually; automated erasure of every related security record is not implemented.",
       "Backups, if maintained by infrastructure providers, are not the same as the live database. This policy does not claim that a deletion request erases every backup on the same day.",
     ]),
     section("deletion", "Account deletion", [
       "Settings currently provide sign-out, not a self-serve delete-account action.",
       "A signed-in user can submit a deletion request through the privacy-request form. The request is stored. Fulfillment is manual. Automated deletion of the Clerk account and every related record is not implemented.",
+      "Manual fulfillment includes clearing the original signup IP from the account row, and clearing that address from the signup security event and connection-audit rows when the deletion decision requires it. The operator procedure is described in the product security documentation. Deleting the account row removes the stored signup IP because those columns live on the account.",
       "Removing a member from a church ends that membership. It does not delete the person’s FaithSouls account.",
     ]),
     section("rights", "Access, correction, and deletion requests", [

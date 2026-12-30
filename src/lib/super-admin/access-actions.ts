@@ -8,6 +8,11 @@ import { organizations } from "@/db/schema";
 import { SUPER_ADMIN_BASE } from "@/lib/auth/auth-paths";
 import { requirePlatformSuperAdmin } from "@/lib/auth/require-platform-super-admin";
 import { isPostgresUuid } from "@/lib/postgres/uuid";
+import {
+  PRIVILEGE_SECURITY_EVENTS,
+  recordPrivilegeSecurityEvent,
+} from "@/lib/security/privilege-events";
+import { requireServerStepUp, StepUpRequiredError } from "@/lib/security/step-up";
 
 export type SuperAdminOrganizationAccess = "active" | "suspended";
 
@@ -19,7 +24,20 @@ async function setOrganizationAccessStatus(
   organizationId: string,
   access: SuperAdminOrganizationAccess
 ): Promise<SuperAdminOrganizationAccessResult> {
-  await requirePlatformSuperAdmin();
+  const actor = await requirePlatformSuperAdmin();
+  try {
+    await requireServerStepUp({
+      clerkId: actor.clerkId ?? "",
+      policy: "super_admin_mfa",
+      operation: access === "suspended" ? "organization_suspend" : "organization_restore",
+      organizationId,
+    });
+  } catch (error) {
+    if (error instanceof StepUpRequiredError) {
+      return { ok: false, error: error.message };
+    }
+    throw error;
+  }
 
   const id = organizationId.trim();
   if (!isPostgresUuid(id)) {
@@ -43,6 +61,19 @@ async function setOrganizationAccessStatus(
       updatedAt: new Date(),
     })
     .where(eq(organizations.id, id));
+
+  await recordPrivilegeSecurityEvent({
+    eventType:
+      access === "suspended"
+        ? PRIVILEGE_SECURITY_EVENTS.organizationSuspended
+        : PRIVILEGE_SECURITY_EVENTS.organizationRestored,
+    outcome: "success",
+    clerkId: actor.clerkId ?? "",
+    organizationId: id,
+    entityId: id,
+    severity: "high",
+    metadata: { status: access },
+  });
 
   revalidatePath(SUPER_ADMIN_BASE);
   revalidatePath(`${SUPER_ADMIN_BASE}/organizations`);

@@ -2,7 +2,10 @@ import { timingSafeEqual } from "crypto";
 
 import { NextResponse } from "next/server";
 
-import { purgeExpiredConnectionAudits } from "@/lib/audit/record-client-connection";
+import {
+  monitorExpiredConnectionAudits,
+  purgeExpiredConnectionAudits,
+} from "@/lib/audit/record-client-connection";
 import { processTrialLifecycle } from "@/lib/subscription/trial-lifecycle-server";
 
 function authorizedCron(secret: string, authorization: string | null): boolean {
@@ -23,8 +26,26 @@ export async function GET(request: Request) {
 
   try {
     const lifecycle = await processTrialLifecycle();
-    const purgedConnectionAudits = await purgeExpiredConnectionAudits();
-    return NextResponse.json({ ...lifecycle, purgedConnectionAudits });
+    let purgedConnectionAudits = 0;
+    try {
+      purgedConnectionAudits = await purgeExpiredConnectionAudits();
+    } catch (error) {
+      console.error(
+        "[cron/trial-lifecycle] connection audit purge failed",
+        error instanceof Error ? error.message : "unknown"
+      );
+      await monitorExpiredConnectionAudits();
+      return NextResponse.json(
+        { error: "Connection audit retention failed." },
+        { status: 500 }
+      );
+    }
+    const retention = await monitorExpiredConnectionAudits();
+    return NextResponse.json({
+      ...lifecycle,
+      purgedConnectionAudits,
+      overdueConnectionAudits: retention.remaining,
+    });
   } catch (error) {
     console.error(
       "[cron/trial-lifecycle]",

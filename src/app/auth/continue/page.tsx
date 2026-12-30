@@ -39,9 +39,15 @@ function AuthContinueClient() {
           navigateAfterAuth(CREATE_WORKSPACE_PATH);
           return;
         }
-        const params = new URLSearchParams({ callbackUrl });
-        const res = await fetch(`/api/auth/routing?${params.toString()}`, {
-          headers: { Authorization: `Bearer ${token}` },
+        const res = await fetch("/api/auth/complete-session", {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ callbackUrl }),
         });
         const data = (await res.json().catch(() => ({}))) as {
           destination?: string;

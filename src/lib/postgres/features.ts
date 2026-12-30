@@ -41,6 +41,7 @@ import {
   sanitizeNotificationDestination,
 } from "@/lib/notifications/notification-destination";
 import { getChurchRowById } from "@/lib/postgres/tenants";
+import { isPlatformSuperAdmin } from "@/lib/auth/platform-role";
 import { isPostgresUuid, postgresUuidOrEmpty } from "@/lib/postgres/uuid";
 import { deleteStoredMediaUrls } from "@/lib/storage/object-storage";
 import {
@@ -84,7 +85,6 @@ import {
   contentScopeWhere,
   resolveContentQuery,
 } from "@/lib/content/content-scope";
-import { requirePlatformSuperAdmin } from "@/lib/auth/require-platform-super-admin";
 import type { ContentScope } from "@/db/schema/enums";
 import type { SubscriptionUsage } from "@/types/subscription";
 import { EMPTY_USAGE } from "@/lib/subscription/limits";
@@ -186,6 +186,10 @@ const NOTIFICATION_PRESETS: Record<
     title: "Event invitation",
     message: "Another FaithSouls church invited your church to an event.",
   },
+  security: {
+    title: "Security notice",
+    message: "A security or financial event needs your review.",
+  },
 };
 
 export type PendingDonationInput = {
@@ -221,7 +225,10 @@ export type ContentListOptions = {
 };
 
 async function assertPlatformContentCreator() {
-  await requirePlatformSuperAdmin();
+  const { requirePlatformSuperAdminMutation } = await import(
+    "@/lib/auth/require-platform-super-admin"
+  );
+  await requirePlatformSuperAdminMutation("platform_content_mutation");
 }
 
 export async function listSongs(
@@ -1237,22 +1244,36 @@ export async function createDonationCampaign(
 
   if (contentScope === "platform_public") {
     await assertPlatformContentCreator();
-    const [row] = await db
-      .insert(donationCampaigns)
-      .values({
-        contentScope: "platform_public",
-        organizationId: null,
-        churchId: null,
-        title: input.title.trim(),
-        description: input.description ?? "",
-        bannerImage: input.bannerImage?.trim() || null,
-        targetAmount: String(input.targetAmount ?? 0),
-        currency: input.currency,
-        status: input.status,
-      })
-      .returning({ id: donationCampaigns.id });
-    if (!row) throw new Error("Failed to create campaign");
-    return row.id;
+    return db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(donationCampaigns)
+        .values({
+          contentScope: "platform_public",
+          organizationId: null,
+          churchId: null,
+          title: input.title.trim(),
+          description: input.description ?? "",
+          bannerImage: input.bannerImage?.trim() || null,
+          targetAmount: String(input.targetAmount ?? 0),
+          currency: input.currency,
+          status: input.status,
+        })
+        .returning({ id: donationCampaigns.id });
+      if (!row) throw new Error("Failed to create campaign");
+      const { recordDonationSecurityEvent, DONATION_SECURITY_EVENTS } = await import(
+        "@/lib/security/donation-events"
+      );
+      await recordDonationSecurityEvent(tx, {
+        eventType: DONATION_SECURITY_EVENTS.campaignCreated,
+        category: "donation",
+        severity: "important",
+        outcome: "success",
+        entityType: "donation_campaign",
+        entityId: row.id,
+        metadata: { status: input.status, contentScope: "platform_public" },
+      });
+      return row.id;
+    });
   }
 
   const church = await requireChurch(input.churchId);
@@ -1270,22 +1291,60 @@ export async function createDonationCampaign(
   );
   await assertFeatureAllowed(church.organizationId, "canCreateDonations");
   await assertUsageAllowed(church.organizationId, "donationCampaigns");
-  const [row] = await db
-    .insert(donationCampaigns)
-    .values({
-      contentScope: "organization",
+  const rowId = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(donationCampaigns)
+      .values({
+        contentScope: "organization",
+        organizationId: church.organizationId,
+        churchId: church.id,
+        title: input.title.trim(),
+        description: input.description ?? "",
+        bannerImage: input.bannerImage?.trim() || null,
+        targetAmount: String(input.targetAmount ?? 0),
+        currency: input.currency,
+        status: input.status,
+      })
+      .returning({ id: donationCampaigns.id });
+    if (!row) throw new Error("Failed to create campaign");
+    const { recordDonationSecurityEvent, DONATION_SECURITY_EVENTS } = await import(
+      "@/lib/security/donation-events"
+    );
+    await recordDonationSecurityEvent(tx, {
+      eventType: DONATION_SECURITY_EVENTS.campaignCreated,
+      category: "donation",
+      severity: "important",
+      outcome: "success",
       organizationId: church.organizationId,
       churchId: church.id,
-      title: input.title.trim(),
-      description: input.description ?? "",
-      bannerImage: input.bannerImage?.trim() || null,
-      targetAmount: String(input.targetAmount ?? 0),
-      currency: input.currency,
-      status: input.status,
-    })
-    .returning({ id: donationCampaigns.id });
-  if (!row) throw new Error("Failed to create campaign");
-  return row.id;
+      entityType: "donation_campaign",
+      entityId: row.id,
+      metadata: {
+        status: input.status,
+        targetAmount: String(input.targetAmount ?? 0),
+        currency: input.currency,
+      },
+      after: {
+        status: input.status,
+        targetAmount: String(input.targetAmount ?? 0),
+      },
+    });
+    if (input.status === "active") {
+      await recordDonationSecurityEvent(tx, {
+        eventType: DONATION_SECURITY_EVENTS.campaignPublished,
+        category: "donation",
+        severity: "important",
+        outcome: "success",
+        organizationId: church.organizationId,
+        churchId: church.id,
+        entityType: "donation_campaign",
+        entityId: row.id,
+        metadata: { status: "active" },
+      });
+    }
+    return row.id;
+  });
+  return rowId;
 }
 
 export async function updateDonationCampaign(
@@ -1334,7 +1393,47 @@ export async function updateDonationCampaign(
     }
   }
 
-  await db.update(donationCampaigns).set(patch).where(eq(donationCampaigns.id, campaignId));
+  await db.transaction(async (tx) => {
+    await tx.update(donationCampaigns).set(patch).where(eq(donationCampaigns.id, campaignId));
+    const { recordDonationSecurityEvent, DONATION_SECURITY_EVENTS } = await import(
+      "@/lib/security/donation-events"
+    );
+    const previousStatus = existing?.status;
+    const next = updates.status ?? previousStatus;
+    let eventType: string = DONATION_SECURITY_EVENTS.campaignUpdated;
+    if (next === "active" && previousStatus !== "active") {
+      eventType = DONATION_SECURITY_EVENTS.campaignPublished;
+    } else if (previousStatus === "active" && next && next !== "active") {
+      eventType = DONATION_SECURITY_EVENTS.campaignClosed;
+    }
+    await recordDonationSecurityEvent(tx, {
+      eventType,
+      category: "donation",
+      severity: "important",
+      outcome: "success",
+      organizationId: existing?.organizationId,
+      churchId: existing?.churchId,
+      entityType: "donation_campaign",
+      entityId: campaignId,
+      metadata: {
+        targetChanged: updates.targetAmount !== undefined,
+        statusChanged: updates.status !== undefined,
+        previousStatus,
+        nextStatus: next,
+      },
+      before: {
+        status: previousStatus,
+        targetAmount: existing?.targetAmount,
+      },
+      after: {
+        status: next,
+        targetAmount:
+          updates.targetAmount !== undefined
+            ? String(updates.targetAmount)
+            : existing?.targetAmount,
+      },
+    });
+  });
 }
 
 export async function deleteDonationCampaign(campaignId: string): Promise<void> {
@@ -1345,7 +1444,23 @@ export async function deleteDonationCampaign(campaignId: string): Promise<void> 
     contentScope: existing?.contentScope,
   });
   await deleteStoredMediaUrls(existing?.bannerImage);
-  await db.delete(donationCampaigns).where(eq(donationCampaigns.id, campaignId));
+  await db.transaction(async (tx) => {
+    await tx.delete(donationCampaigns).where(eq(donationCampaigns.id, campaignId));
+    const { recordDonationSecurityEvent, DONATION_SECURITY_EVENTS } = await import(
+      "@/lib/security/donation-events"
+    );
+    await recordDonationSecurityEvent(tx, {
+      eventType: DONATION_SECURITY_EVENTS.campaignDeleted,
+      category: "donation",
+      severity: "important",
+      outcome: "success",
+      organizationId: existing?.organizationId,
+      churchId: existing?.churchId,
+      entityType: "donation_campaign",
+      entityId: campaignId,
+      metadata: { previousStatus: existing?.status ?? null },
+    });
+  });
 }
 
 export async function listDonations(scope: ContentQueryInput): Promise<FirebaseDonation[]> {
@@ -1520,15 +1635,18 @@ export async function listUserNotifications(
       )
     ),
   ];
-  if (organizationIds.length === 0) return [];
+  const superAdmin = isPlatformSuperAdmin(appUser.platformRole);
+  if (!superAdmin && organizationIds.length === 0) return [];
   const rows = await db
     .select()
     .from(notifications)
     .where(
-      and(
-        eq(notifications.userId, appUser.id),
-        inArray(notifications.organizationId, organizationIds)
-      )
+      superAdmin
+        ? eq(notifications.userId, appUser.id)
+        : and(
+            eq(notifications.userId, appUser.id),
+            inArray(notifications.organizationId, organizationIds)
+          )
     )
     .orderBy(desc(notifications.createdAt))
     .limit(50);
@@ -1586,6 +1704,14 @@ export async function markNotificationRead(
 ): Promise<void> {
   const appUser = await getAppUserByClerkId(clerkId);
   if (!appUser) return;
+  const [owned] = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(eq(notifications.id, notificationId), eq(notifications.userId, appUser.id))
+    )
+    .limit(1);
+  if (!owned) return;
   await db
     .insert(notificationReads)
     .values({ notificationId, userId: appUser.id })
@@ -1598,9 +1724,19 @@ export async function markAllNotificationsRead(
 ): Promise<void> {
   const appUser = await getAppUserByClerkId(clerkId);
   if (!appUser || notificationIds.length === 0) return;
+  const owned = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.userId, appUser.id),
+        inArray(notifications.id, notificationIds)
+      )
+    );
+  if (owned.length === 0) return;
   await db
     .insert(notificationReads)
-    .values(notificationIds.map((notificationId) => ({ notificationId, userId: appUser.id })))
+    .values(owned.map((row) => ({ notificationId: row.id, userId: appUser.id })))
     .onConflictDoNothing();
 }
 

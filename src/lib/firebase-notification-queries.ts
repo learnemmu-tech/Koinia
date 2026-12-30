@@ -99,6 +99,11 @@ export const NOTIFICATION_PRESETS: Record<
     message: "You've been invited to join a church group.",
     pathPrefix: "/groups",
   },
+  security: {
+    title: "Security notice",
+    message: "A security or financial event needs your review.",
+    pathPrefix: "/dashboard",
+  },
   event_invitation: {
     title: "Event invitation",
     message: "Another FaithSouls church invited your church to an event.",

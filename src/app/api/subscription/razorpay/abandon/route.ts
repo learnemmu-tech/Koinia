@@ -7,6 +7,11 @@ import {
   authErrorResponse,
   requireBillingAdmin,
 } from "@/lib/subscription/subscription-api-auth";
+import {
+  maskProviderIdentifier,
+  recordSubscriptionSecurityEventBestEffort,
+  SUBSCRIPTION_SECURITY_EVENTS,
+} from "@/lib/security/subscription-events";
 
 export async function POST(request: Request) {
   try {
@@ -26,6 +31,21 @@ export async function POST(request: Request) {
       organizationId: auth.organizationId,
       subscriptionId: body.subscriptionId.trim(),
     });
+    if (abandoned) {
+      await recordSubscriptionSecurityEventBestEffort({
+        eventType: SUBSCRIPTION_SECURITY_EVENTS.checkoutAbandoned,
+        category: "subscription",
+        severity: "routine",
+        outcome: "success",
+        actor: { kind: "authenticated", clerkId: auth.clerkId },
+        organizationId: auth.organizationId,
+        metadata: {
+          razorpaySubscriptionId: maskProviderIdentifier(body.subscriptionId.trim()),
+          outcome: "abandoned",
+        },
+        request,
+      });
+    }
 
     return NextResponse.json({
       abandoned,

@@ -8,6 +8,9 @@ import {
 } from "@/lib/auth/membership-routing-server";
 import type { MembershipRoutingResult } from "@/lib/auth/membership-routing";
 import { triggerWelcomeEmails } from "@/lib/email/triggers";
+import { headers } from "next/headers";
+
+import { captureSignupIp } from "@/lib/audit/signup-ip";
 import { upsertAppUserFromClerk } from "@/lib/postgres/upsert-app-user";
 import { createRequestTimer, timed } from "@/lib/perf";
 
@@ -47,6 +50,11 @@ export async function completePostAuthRouting(
         userId: syncResult.id,
       });
     }
+    await captureSignupIp({
+      user: { id: syncResult.id, clerkId: syncResult.clerkId },
+      created: syncResult.created,
+      headers: await headers(),
+    });
   } catch (error) {
     console.error("[auth] PostgreSQL user sync failed during post-auth routing", error);
   }

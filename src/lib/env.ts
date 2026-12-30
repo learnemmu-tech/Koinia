@@ -65,6 +65,14 @@ export const env = createEnv({
     AWS_ACCESS_KEY_ID: z.string().min(1),
     AWS_SECRET_ACCESS_KEY: z.string().min(1),
 
+    /** Dedicated audit archive. Never reuse the media bucket. Optional until an administrator configures it. */
+    AUDIT_ARCHIVE_S3_BUCKET: z.string().min(1).optional(),
+    AUDIT_ARCHIVE_AWS_REGION: z.string().min(1).optional(),
+    AUDIT_ARCHIVE_AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
+    AUDIT_ARCHIVE_AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    AUDIT_ARCHIVE_OBJECT_LOCK_MODE: z.enum(["GOVERNANCE", "COMPLIANCE"]).optional(),
+    AUDIT_ARCHIVE_OBJECT_LOCK_DAYS: z.string().optional(),
+
     /** Server-only scrypt passphrase for AES-256-GCM donation account numbers. At least 16 characters. */
     DONATION_FIELD_KEY: z.string().min(16).optional(),
 

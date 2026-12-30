@@ -9,6 +9,8 @@ import { triggerWelcomeEmails } from "@/lib/email/triggers";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
 import { getAppUserByClerkId, mapAppUserToProfileWithWebsite } from "@/lib/postgres/app-user";
 import { upsertAppUserFromClerk } from "@/lib/postgres/upsert-app-user";
+import { captureSignupIp } from "@/lib/audit/signup-ip";
+import { recordClientConnection } from "@/lib/audit/record-client-connection";
 import { rateLimitAuthSync } from "@/lib/rate-limit";
 import { timed } from "@/lib/perf";
 
@@ -144,6 +146,11 @@ export async function POST(request: Request) {
             userId: syncResult.id,
           });
         }
+        await captureSignupIp({
+          user: { id: syncResult.id, clerkId: syncResult.clerkId },
+          created: syncResult.created,
+          request,
+        });
       } catch (error) {
         console.error("[api/auth/complete-session] upsert failed", error);
         return NextResponse.json(
@@ -159,6 +166,19 @@ export async function POST(request: Request) {
 
   if (!profile) {
     return NextResponse.json({ error: "Failed to sync profile." }, { status: 500 });
+  }
+
+  const latestUser = await getAppUserByClerkId(uid);
+  if (latestUser) {
+    await captureSignupIp({
+      user: { id: latestUser.id, clerkId: latestUser.clerkId },
+      request,
+    });
+    void recordClientConnection(request, latestUser).catch((error) => {
+      console.error("[api/auth/complete-session] connection audit failed", {
+        message: error instanceof Error ? error.message : "unknown",
+      });
+    });
   }
 
   const routingStarted = Date.now();

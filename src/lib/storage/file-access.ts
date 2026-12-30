@@ -9,6 +9,7 @@ import {
   churchGroups,
   churchVideos,
   churches,
+  churchDonationMethods,
   donationCampaigns,
   events,
   organizations,
@@ -20,7 +21,11 @@ import {
 } from "@/db/schema";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
 import { getAppUserByClerkId } from "@/lib/postgres/app-user";
-import { userCanAccessChurchContent, userCanManageChurch } from "@/lib/postgres/session";
+import {
+  userCanAccessChurchContent,
+  userCanManageChurch,
+  userCanReviewChurchMemberships,
+} from "@/lib/postgres/session";
 import { canViewShort, getShortById, userCanManageShortRecord } from "@/lib/postgres/shorts";
 import { getStorageObjectKeyFromUrl } from "@/lib/storage/object-storage";
 import {
@@ -299,6 +304,46 @@ async function authorizeLegacyObject(
   return false;
 }
 
+const DONATION_QR_OBJECT_KEY =
+  /^churches\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/donation-qr\//i;
+
+export function isDonationQrObjectKey(objectKey: string): boolean {
+  return DONATION_QR_OBJECT_KEY.test(objectKey.trim());
+}
+
+export async function storedObjectIsDonationQr(
+  objectId: string,
+  objectKey: string
+): Promise<boolean> {
+  if (isDonationQrObjectKey(objectKey)) return true;
+  const [method] = await db
+    .select({ id: churchDonationMethods.id })
+    .from(churchDonationMethods)
+    .where(eq(churchDonationMethods.qrStoredObjectId, objectId))
+    .limit(1);
+  return Boolean(method);
+}
+
+export async function userCanReadPrivateStoredObject(input: {
+  clerkId: string;
+  email: string | undefined;
+  objectId: string;
+  objectKey: string;
+  churchId: string;
+}): Promise<boolean> {
+  if (await storedObjectIsDonationQr(input.objectId, input.objectKey)) {
+    return userCanReviewChurchMemberships(
+      input.clerkId,
+      input.email,
+      input.churchId
+    );
+  }
+  if (await userCanAccessChurchContent(input.clerkId, input.email, input.churchId)) {
+    return true;
+  }
+  return userCanManageChurch(input.clerkId, input.email, input.churchId);
+}
+
 async function authorizeProfileObject(
   request: Request,
   objectKey: string
@@ -333,10 +378,12 @@ export async function authorizeStorageFileRead(
 
   const [row] = await db
     .select({
+      id: storedObjects.id,
       churchId: storedObjects.churchId,
       status: storedObjects.status,
       visibility: storedObjects.visibility,
       published: storedObjects.published,
+      objectKey: storedObjects.objectKey,
     })
     .from(storedObjects)
     .where(eq(storedObjects.objectKey, objectKey))
@@ -347,11 +394,16 @@ export async function authorizeStorageFileRead(
     if (row.status !== "ready") return false;
     const viewer = await viewerFromRequest(request);
     if (!viewer) return false;
-    if (await userCanAccessChurchContent(viewer.uid, viewer.email, row.churchId)) {
-      return true;
-    }
-    return userCanManageChurch(viewer.uid, viewer.email, row.churchId);
+    return userCanReadPrivateStoredObject({
+      clerkId: viewer.uid,
+      email: viewer.email,
+      objectId: row.id,
+      objectKey: row.objectKey,
+      churchId: row.churchId,
+    });
   }
+
+  if (isDonationQrObjectKey(objectKey)) return false;
 
   return authorizeLegacyObject(request, objectKey);
 }

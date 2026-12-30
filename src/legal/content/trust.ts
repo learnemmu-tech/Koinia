@@ -99,12 +99,13 @@ export const TRUST_DOCUMENTS: LegalDocumentDraft[] = [
       section("schedule", "Current retention position", [
         "A complete retention schedule has not been approved. Information is kept while the account or church workspace needs it for the feature.",
         "Financial, acceptance, and security records can be kept while a legal, accounting, or security reason remains.",
-        "Connection audit records are purged after 90 days. Abandoned incomplete uploads are cleaned after one hour.",
+        "Connection audit records are purged after 90 days. The original signup IP is kept for the life of the account and is not shown on public profiles or church dashboards. Abandoned incomplete uploads are cleaned after one hour.",
       ]),
       section("events", "Specific events", [
         "An administrator removing a member does not delete the FaithSouls account.",
         "A subscription ending removes paid access according to billing status and does not wipe every member row.",
         "Self-serve account deletion is not implemented. A deletion request is recorded and handled manually.",
+        "Manual account deletion includes clearing the original signup IP from the account. The signup security event and connection-audit rows are handled in that same manual procedure when the deletion decision requires the address to be removed.",
         "Backups can remain after a live-row delete. This page does not claim otherwise.",
       ]),
     ],

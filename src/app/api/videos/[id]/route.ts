@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 
+import { assertPlatformSuperAdminApiMutation } from "@/lib/auth/require-platform-super-admin";
 import { verifyBearerToken } from "@/lib/email/verify-auth";
 import {
   deleteChurchVideo,
+  getChurchVideoById,
   getChurchVideoForViewer,
   updateChurchVideo,
 } from "@/lib/postgres/church-videos";
+import { StepUpRequiredError } from "@/lib/security/step-up";
 import { isSubscriptionLimitError } from "@/lib/subscription/subscription-server";
 import { SHORT_CATEGORIES, type ShortCategory } from "@/types/video-short";
 
@@ -52,10 +55,33 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
+    const existing = await getChurchVideoById(id);
+    if (!existing) {
+      return NextResponse.json({ error: "Video not found." }, { status: 404 });
+    }
+    if (existing.contentScope === "platform_public") {
+      try {
+        await assertPlatformSuperAdminApiMutation({
+          clerkId: verified.uid,
+          operation: "platform_video_mutation",
+          request,
+        });
+      } catch (error) {
+        if (error instanceof StepUpRequiredError) {
+          return NextResponse.json(
+            { error: error.message, code: "step_up_required" },
+            { status: 403 }
+          );
+        }
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+
     const video = await updateChurchVideo({
       videoId: id,
       clerkId: verified.uid,
       email: verified.email,
+      request,
       title: typeof body.title === "string" ? body.title : undefined,
       description:
         typeof body.description === "string" ? body.description : undefined,
@@ -73,6 +99,12 @@ export async function PATCH(request: Request, context: RouteContext) {
   } catch (error) {
     if (isSubscriptionLimitError(error)) {
       return NextResponse.json({ error: error.message }, { status: 403 });
+    }
+    if (error instanceof StepUpRequiredError) {
+      return NextResponse.json(
+        { error: error.message, code: "step_up_required" },
+        { status: 403 }
+      );
     }
     const raw = error instanceof Error ? error.message : "";
     if (raw === "Forbidden") {
@@ -102,15 +134,44 @@ export async function DELETE(request: Request, context: RouteContext) {
 
   const { id } = await context.params;
   try {
+    const existing = await getChurchVideoById(id);
+    if (!existing) {
+      return NextResponse.json({ error: "Video not found." }, { status: 404 });
+    }
+    if (existing.contentScope === "platform_public") {
+      try {
+        await assertPlatformSuperAdminApiMutation({
+          clerkId: verified.uid,
+          operation: "platform_video_delete",
+          request,
+        });
+      } catch (error) {
+        if (error instanceof StepUpRequiredError) {
+          return NextResponse.json(
+            { error: error.message, code: "step_up_required" },
+            { status: 403 }
+          );
+        }
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+
     await deleteChurchVideo({
       videoId: id,
       clerkId: verified.uid,
       email: verified.email,
+      request,
     });
     return NextResponse.json({ success: true });
   } catch (error) {
     if (isSubscriptionLimitError(error)) {
       return NextResponse.json({ error: error.message }, { status: 403 });
+    }
+    if (error instanceof StepUpRequiredError) {
+      return NextResponse.json(
+        { error: error.message, code: "step_up_required" },
+        { status: 403 }
+      );
     }
     const raw = error instanceof Error ? error.message : "";
     if (raw === "Forbidden") {
